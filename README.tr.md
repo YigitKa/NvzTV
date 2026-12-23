@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
+
 NvzTV, **Tizen kullanan Samsung televizyonlar** için açık kaynaklı bir ana ekrandır. Yüklü uygulamaların, kendi IPTV listen (Xtream hesabı ya da M3U adresi), hava durumu ve HDMI'daki cihazların kumandaya göre yapılmış tek bir ekranda durur. Karekodu okutunca telefonun klavye, kumanda ve film seçici olur; telefona bir şey kurulmaz.
 
 Düz JavaScript ile yazılmış bir web uygulaması ve arka planda çalışan küçük bir servistir: çerçeve, derleyici, sunucu, hesap ve kullanım takibi yok. İngilizce ve Türkçe hazır gelir, yeni bir dil tek bir JSON dosyasıdır.
@@ -38,6 +40,17 @@ Düz JavaScript ile yazılmış bir web uygulaması ve arka planda çalışan k�
 
 TV ekran görüntüsü almaya izin vermediği için resimler bilgisayarda, gerçek bir TV'nin uygulama simgeleriyle hazırlandı. Kanallar uydurmadır.
 
+## Telefondan
+
+Karekodu TV'de bir kez okut, telefonun ikinci bir kumandaya dönüşsün — telefona hiçbir şey kurmadan. Link gönder, film seç, yazı yaz, dokunmatik alanı ve yön tuşlarını kullan, IPTV listeni ekle; hepsi tarayıcıdan.
+
+| | | | |
+|---|---|---|---|
+| ![Link gönder](docs/telefon-gonder.jpg) | ![Film seç](docs/telefon-izle.jpg) | ![Kumanda ve klavye](docs/telefon-kumanda.jpg) | ![Listeni ekle](docs/telefon-ayarlar.jpg) |
+| **Gönder** — link ya da arama | **İzle** — film seç | **Kumanda**, dokunmatik, klavye | **Ayarlar** — listeni ekle |
+
+Bunlar telefon sayfasının tarayıcıda alınmış gerçek ekran görüntüleridir.
+
 ## Hangi TV'lerde çalışır
 
 Şimdiye kadar **tek bir TV'de denendi: 2022 model QLED Q70B, Tizen 6.5**. Paket Tizen 5.0 ve üstünü kabul eder, ama öteki sürümlerde denenmedi. Başka bir modelde denersen, çalışsa da çalışmasa da sonucu [Issues](../../issues) bölümüne yaz.
@@ -63,7 +76,9 @@ NvzTV Samsung mağazasında yok; TV'nin geliştirici moduyla kurulur.
    ```
 4. **Listeni ekle.** NvzTV'de Canlı TV'yi aç, karekodu okut, bilgilerini telefonda yaz.
 
-**Bir yapay zekâ asistanına yaptırmak ister misin?** Kod asistanına [docs/ai-setup.tr.md](docs/ai-setup.tr.md) içindeki promptu ver; NvzTV'yi seninle birlikte derler, kurar ve ayarlar, kumanda gereken adımlarda durup sana bırakır.
+### Yapay zekâ asistanıyla kur
+
+Elle uğraşmak istemiyor musun? Kod asistanına **[docs/ai-setup.tr.md](docs/ai-setup.tr.md)** içindeki hazır promptu ver. Projeyi okur, paketi derler, kurar; listeni, hava durumunu ve HDMI girişlerini seninle birlikte ayarlar — yalnızca kumanda gereken birkaç adımda durup sana bırakır.
 
 **Sertifikanı sakla.** Güncelleme aynı sertifikayla imzalanmalı. Kaybolursa önce uygulamayı kaldırman gerekir; IPTV bilgin ve izleme geçmişin silinir.
 

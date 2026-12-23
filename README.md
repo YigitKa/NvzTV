@@ -2,6 +2,8 @@
 
 [Türkçe](README.tr.md)
 
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
+
 NvzTV is an open-source home screen (launcher) for **Samsung Smart TVs running Tizen**. It puts your installed apps, your own IPTV list (Xtream account or M3U link), the weather and your HDMI devices on one screen made for the remote control. Your phone can act as a keyboard, remote and movie picker by scanning a QR code, with nothing to install on it.
 
 It is a plain JavaScript web app with a small background service: no framework, no bundler, no server, no account, no tracking. English and Turkish are included, and a language is one JSON file.
@@ -38,6 +40,17 @@ It is a plain JavaScript web app with a small background service: no framework, 
 
 The pictures were made on a computer with the app icons of a real TV, because the TV does not allow screenshots. The channels are made up.
 
+## From your phone
+
+Scan the QR code on the TV once and your phone turns into a second remote — with nothing to install on it. Send a link, pick a movie, type, use the touchpad and d-pad, and add your IPTV list, all from the browser.
+
+| | | | |
+|---|---|---|---|
+| ![Send a link](docs/phone-send.jpg) | ![Pick a movie](docs/phone-watch.jpg) | ![Remote and keyboard](docs/phone-remote.jpg) | ![Add your list](docs/phone-settings.jpg) |
+| **Send** a link or search | **Watch** — pick a movie | **Remote**, touchpad, keyboard | **Settings** — add your list |
+
+These are live screenshots of the phone page, taken in a browser.
+
 ## Compatibility
 
 Tested on **one TV so far: a 2022 QLED Q70B with Tizen 6.5**. The package accepts Tizen 5.0 and later, but other versions are untested. If you try another model, please write the result in [Issues](../../issues), whether it works or not.
@@ -63,7 +76,9 @@ NvzTV is not in Samsung's store. It is installed through the TV's developer mode
    ```
 4. **Add your list.** Open Live TV in NvzTV, scan the QR code and type your details on the phone.
 
-**Prefer to let an AI assistant do it?** Hand your coding agent the prompt in [docs/ai-setup.md](docs/ai-setup.md); it builds, installs and sets up NvzTV with you, and stops to let you do the parts that need the remote.
+### Install with an AI assistant
+
+Would rather not do it by hand? Hand your coding assistant the ready-made prompt in **[docs/ai-setup.md](docs/ai-setup.md)**. It reads the project, builds the package, installs it, and sets up your list, weather and HDMI inputs with you — pausing for the few steps that need the TV remote.
 
 **Keep your certificate.** An update must be signed with the same one. Without it you have to remove the app first, which deletes your IPTV details and watch history.
 

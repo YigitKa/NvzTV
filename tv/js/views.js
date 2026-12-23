@@ -33,7 +33,7 @@
   const step = (n, icon, t) => el('li', {}, [el('i', { text: n }), S.icon(icon), el('span', { text: t })]);
   function needList() {
     const a = S.link.address('iptv');
-    return el('div', { class: 'need glass' }, [a ? qr(a) : null, el('div', {}, [el('h1', { text: S.t('Enter your IPTV details on your phone') }), a ? el('ol', { class: 'steps' }, [step(1, 'qr', S.t('Scan the QR code with your phone camera')), step(2, 'user', S.t('Type your server, username and password, or an M3U link')), step(3, 'live', S.t('Your channels appear here on their own'))]) : el('p', { text: S.link.problem || S.t('Getting the phone link ready…') })])]);
+    return el('div', { class: 'need glass' }, [a ? qr(a) : null, el('div', {}, [el('h1', { text: S.t('Enter your IPTV details on your phone') }), a ? el('ol', { class: 'steps' }, [step(1, 'qr', S.t('Scan the QR code with your phone camera')), step(2, 'lock', S.t('The first time, enter the code that appears here')), step(3, 'user', S.t('Type your server, username and password, or an M3U link')), step(4, 'live', S.t('Your channels appear here on their own'))]) : el('p', { text: S.link.problem || S.t('Getting the phone link ready…') })])]);
   }
 
   /* ================= Vitrin: seçili uygulamanın yenileri tam ekran kayar ================= */
@@ -354,8 +354,8 @@
     constructor() { this.el = el('div', { class: 'page phone' }); }
     show() { S.sky.set('town'); this.update(); }
     update() {
-      const was = Array.from(this.el.querySelectorAll('.f')).indexOf(document.activeElement), a = S.link.address(), links = S.link.links.slice(0, 6), can = (i, t) => el('li', {}, [S.icon(i), el('span', { text: t })]); this.el.textContent = '';
-      this.el.appendChild(el('div', { class: 'pair glass' }, [a ? qr(a) : null, el('div', {}, [el('h1', { text: S.t('Connect your phone') }), a ? el('ul', { class: 'can' }, [can('send', S.t('Send a link and it opens here')), can('user', S.t('Type your IPTV details on the phone')), can('remote', S.t('Use it as a remote, keyboard and mouse')), can('sub', S.t('Send a subtitle file to a movie'))]) : el('p', { text: S.link.problem || S.t('Getting the phone link ready…') }), el('p', { class: 'fine' }, S.t('The phone and the TV must be on the same Wi-Fi.'))])]));
+      const was = Array.from(this.el.querySelectorAll('.f')).indexOf(document.activeElement), a = S.link.address(), site = S.link.site(), links = S.link.links.slice(0, 6), can = (i, t) => el('li', {}, [S.icon(i), el('span', { text: t })]); this.el.textContent = '';
+      this.el.appendChild(el('div', { class: 'pair glass' }, [a ? qr(a) : null, el('div', {}, [el('h1', { text: S.t('Connect a phone or computer') }), a ? el('ul', { class: 'can' }, [can('send', S.t('Send a link and it opens here')), can('user', S.t('Type your IPTV details on the phone')), can('remote', S.t('Use it as a remote, keyboard and mouse')), can('sub', S.t('Send a subtitle file to a movie'))]) : el('p', { text: S.link.problem || S.t('Getting the phone link ready…') }), el('p', { class: 'fine' }, a ? [S.t('On a computer, open this address:') + ' ', el('b', { text: site.slice(7) }), el('br'), S.t('It must be on the same network as the TV.')] : S.t('It must be on the same network as the TV.')), a ? el('div', { class: 'gos' }, [go('', 'lock', S.t('Show a code'), () => S.link.code(true))]) : null])]));
       const box = el('div', { class: 'list glass' }, [V.head('clock', S.t('Recently sent'))]);
       if (!links.length) box.appendChild(el('p', { text: S.t('Links you send stay here so you can open them again.') }));
       links.forEach(l => box.appendChild(V.row(l.kind === 'youtube' || l.kind === 'video' ? 'play' : l.kind === 'search' ? 'search' : 'globe', l.title || plain(l.url), clockOf(l.at), () => S.link.open(l.kind === 'search' ? l.title : l.url))));
@@ -377,7 +377,7 @@
       const pl = S.app.playlist, a = S.link.address('iptv'), sub = (cls, icon, name, val, view) => { const r = V.row(icon, name, val, () => { this.back = cls; S.app.open(view()); }); r.classList.add(cls); return r; }, own = S.LANGS[S.prefs.lang]; this.el.textContent = '';
       this.el.appendChild(el('div', { class: 'list glass' }, [V.head('play', S.t('Playback')), cyc('sub', S.t('Subtitles that turn on by themselves'), langs, 'subLang'), cyc('audio', S.t('Preferred audio language'), auds, 'audioLang'), V.head('apps', S.t('Home screen')), sub('toapps', 'apps2', S.t('Apps'), S.num(S.apps.list.length), () => new V.AppList()), cyc('home', S.t('Home button'), [['on', S.t('Opens NvzTV')], ['off', S.t('Opens the Samsung screen')]], 'home', () => S.link.home(S.prefs.home === 'on')), V.head('size', S.t('Appearance')), sub('tolang', 'globe', S.t('Language'), own ? own.name : S.t('Automatic') + ' (' + S.LANGS[S.tvLang].name + ')', () => new V.Lang()), cyc('glass', S.t('Glass and motion effects'), fx, 'fx', () => S.app.fx()), cyc('moon', S.t('Night mode of Nevzat’s screensaver'), [['auto', S.t('After sunset')], ['on', S.t('Always')], ['off', S.t('Off')]], 'night'), el('p', { text: S.t('Choose Light if the menus stutter.') })]));
       const drop = V.row('trash', S.t(this.sure ? 'Press again to remove' : 'Remove the list'), '', () => { if (!this.sure) { this.sure = true; later(this, 't', 4000, () => { this.sure = false; if (S.app.page === this) this.update(); }); return this.update(); } this.sure = false; clearTimeout(this.t); S.app.setPlaylist(null, true); S.link.savePlaylist(null); S.toast(S.t('The list was removed.')); });
-      this.el.appendChild(el('div', { class: 'list glass' }, [V.head('live', S.t('IPTV list')), el('div', { class: 'mini' }, [a ? qr(a) : null, el('div', {}, [el('b', { text: pl ? pl.name : S.t('No list yet') }), el('p', { text: S.t(pl ? 'To change it, scan the QR code and type the server, username and password on your phone.' : 'To add one, scan the QR code and type the server, username and password on your phone.') })])])].concat(pl ? [V.row('refresh', S.t('Refresh the channels'), '', () => { S.app.setPlaylist(pl, true); S.toast(S.t('Refreshing the list.')); }), drop] : []).concat([V.head('thermo', S.t('Weather')), sub('tocity', 'pin', S.t('City'), S.weather.place || S.t('Not chosen'), () => new V.City()), el('p', { class: 'credit', text: S.t('Weather by Open-Meteo.com, new episodes by TVmaze.com, channel logos by tv-logo/tv-logos') })])));
+      this.el.appendChild(el('div', { class: 'list glass' }, [V.head('live', S.t('IPTV list')), el('div', { class: 'mini' }, [a ? qr(a) : null, el('div', {}, [el('b', { text: pl ? pl.name : S.t('No list yet') }), el('p', { text: S.t(pl ? 'To change it, scan the QR code and type the server, username and password on your phone.' : 'To add one, scan the QR code and type the server, username and password on your phone.') })])])].concat(pl ? [V.row('refresh', S.t('Refresh the channels'), '', () => { S.app.setPlaylist(pl, true); S.toast(S.t('Refreshing the list.')); }), drop] : []).concat([V.head('thermo', S.t('Weather')), sub('tocity', 'pin', S.t('City'), S.weather.place || S.t('Not chosen'), () => new V.City()), V.head('phone', S.t('Phone and computer')), sub('todevices', 'lock', S.t('Paired devices'), S.num(S.link.devices.filter(d => !d.old).length), () => new V.Devices()), el('p', { class: 'credit', text: S.t('Weather by Open-Meteo.com, new episodes by TVmaze.com, channel logos by tv-logo/tv-logos') })])));
       if (was >= 0) S.focus(this.el.querySelectorAll('.f')[Math.min(was, this.el.querySelectorAll('.f').length - 1)]);
     }
     enter() { const c = this.back && this.el.querySelector('.' + this.back); this.back = ''; return S.focus(c || this.el.querySelector('.f')); } // açılan sayfadan dönünce aynı satıra
@@ -428,6 +428,20 @@
       return Object.keys(S.plugs.all).map(n => { const t = S.plugs.name(n); return this.mark({ port: n, name: 'HDMI ' + n + (t === 'HDMI ' + n ? '' : ', ' + t), on: !S.plugs.all[n].off }); }).concat(apps.filter(r => r.on), apps.filter(r => !r.on));
     }
     pick(r, i) { r.on = !r.on; this.mark(r); if (r.port) S.plugs.set(r.port, { off: !r.on }); else S.apps.choose(r.id, r.on); this.list.redraw(i); }
+  };
+  /* ================= Eşleşmiş telefon ve bilgisayarlar ================= */
+  V.Devices = class extends Pick {
+    constructor() { super(S.t('Paired devices'), S.t('Press OK on a device to remove it. It can no longer reach the TV.')); this.devices = true; }
+    draw(r) { return V.row(r.id ? 'phone' : 'plus', r.name, r.val); }
+    rows() {
+      const day = t => S.date(t, { day: 'numeric', month: 'long' }), when = t => (day(t) === day(Date.now()) ? S.hm(t) : day(t));
+      return S.link.devices.slice().sort((a, b) => a.old - b.old || b.seen - a.seen).map(d => ({ id: d.id, old: d.old, name: d.old ? S.t('Old QR link') : d.name, val: d.seen ? S.t('Last used: {when}', { when: when(d.seen) }) : '' })).concat({ name: S.t('Show a code for a new device') });
+    }
+    update() { const had = this.list.has(); this.list.set(this.rows(), this.list.at); if (had) this.list.focus(); }
+    pick(r) {
+      if (!r.id) return S.link.code(true); const old = S.link.devices.some(d => d.old);
+      S.sure.open({ title: S.t('Remove {name}?', { name: r.name }), text: r.old ? S.t('Phones that have not switched yet will ask for a code. An iPhone shortcut will need the new address.') : old ? S.t('To use it again, a new code is needed. The old QR link stops working too.') : S.t('To use it again, a new code is needed.'), yes: S.t('Yes, remove'), icon: 'trash', run: () => S.link.unpair(r.id) });
+    }
   };
   /* ================= Dil ================= */
   V.Lang = class extends Pick {

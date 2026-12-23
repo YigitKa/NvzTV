@@ -8,7 +8,7 @@ const APPS = [{ id: 'org.tizen.netflix-app', name: 'Netflix' }, { id: 'Ab12Cd34E
 async function dev(t, opts) {
   const file = path.join(os.tmpdir(), 'superapp-test-' + process.pid + '-' + Math.random().toString(36).slice(2) + '.json');
   const d = await startDev(Object.assign({ port: 0, file }, opts));
-  d.base = 'http://127.0.0.1:' + d.service.port; d.k = d.service.store.data.token;
+  d.base = 'http://127.0.0.1:' + d.service.port; d.k = d.service.pairs.add('Deneme');
   d.get = p => fetch(d.base + p).then(r => r.json());
   d.post = (p, body) => fetch(d.base + p + (p.includes('?') ? '&' : '?') + 'k=' + d.k, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
   t.after(() => { d.stop(); fs.rmSync(file, { force: true }); });
@@ -62,6 +62,86 @@ test('anahtarsız istek hiçbir şey açamaz', async t => {
   assert.equal(d.tv.calls.length, 0);
   const page = await (await fetch(d.base + '/')).text();
   assert.ok(!page.includes(d.k), 'sayfa anahtarı sızdırmamalı');
+});
+
+/* ---- Eşleştirme ---- */
+const ask = (d, p, body, headers) => fetch(d.base + p, { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, headers), body: JSON.stringify(body || {}) }).then(async r => Object.assign({ status: r.status }, await r.json()));
+const state = (d, k) => fetch(d.base + '/api/state?k=' + k).then(r => r.status);
+/* Ekranı açık TV; saat elle ilerletilir */
+async function pairing(t) {
+  const c = { t: 1e12 }, d = await dev(t, { pairs: { now: () => c.t } }), s = await ui(d); t.after(() => s.close()); await d.post('/ui/state', { visible: true });
+  d.clock = c; d.s = s; d.code = async () => { await soon(); const x = s.last('code'); return x && x.value; }; d.wrong = v => String((+v + 1) % 1e6).padStart(6, '0'); return d;
+}
+test('eşleştirme: TV’de çıkan kod bir kez kullanılır, her cihaz kendi anahtarını alır', async t => {
+  const d = await pairing(t); assert.equal((await ask(d, '/pair/code')).ok, true); const v = await d.code(); assert.match(v, /^\d{6}$/);
+  const r = await ask(d, '/pair', { code: v.slice(0, 3) + ' ' + v.slice(3), name: '  Salon\n\u202ePC  ' }); assert.equal(r.status, 200); assert.match(r.key, /^[0-9a-f]{32}$/); assert.equal(await state(d, r.key), 200); assert.equal(await d.code(), null, 'TV’deki kart kapanır');
+  assert.deepEqual([(await ask(d, '/pair', { code: v })).status, (await ask(d, '/pair', { code: v })).code], [403, 'expired'], 'aynı kod ikinci kez kullanılamaz');
+  await ask(d, '/pair/code'); const r2 = await ask(d, '/pair', { code: await d.code(), name: 'Salon PC' }); assert.notEqual(r2.key, r.key);
+  await soon(); const e = d.s.last('devices'); assert.equal(e.fresh, 'Salon PC 2'); assert.deepEqual(e.list.map(x => x.name), ['Deneme', 'Salon PC', 'Salon PC 2']);
+  const file = fs.readFileSync(d.service.store.file, 'utf8'); for (const k of [d.k, r.key, r2.key]) assert.ok(!file.includes(k), 'dosyada yalnızca özet durur'); assert.ok(!/hash|[0-9a-f]{32}/.test(JSON.stringify(d.s.events)), 'ekrana anahtar da özet de gitmez');
+});
+test('eşleştirme: TV ekranı kapalıyken kod istenemez', async t => {
+  const d = await dev(t), r = await ask(d, '/pair/code'); assert.equal(r.ok, false); assert.equal(r.code, 'closed'); assert.equal(d.service.pairs.live(), null); assert.equal((await ask(d, '/pair', { code: '000000' })).code, 'expired'); assert.equal(d.tv.calls.length, 0);
+});
+test('eşleştirme: yanlış kod reddedilir, beşincide kilitlenir; kilitliyken doğru kod da geçmez', async t => {
+  const d = await pairing(t); await ask(d, '/pair/code'); const v = await d.code(), bad = d.wrong(v);
+  for (let i = 1; i < 5; i++) { const r = await ask(d, '/pair', { code: bad }); assert.deepEqual([r.status, r.code, r.key], [403, 'wrong', undefined]); assert.match(r.message, new RegExp(': ' + (5 - i) + '$')); }
+  assert.deepEqual([(await ask(d, '/pair', { code: bad })).status, (await ask(d, '/pair', { code: v })).code, (await ask(d, '/pair/code')).code], [429, 'locked', 'locked']); assert.equal(await d.code(), null); assert.equal(d.service.pairs.list().length, 1);
+  assert.equal(await state(d, d.k), 200, 'eşleşmiş cihaz kilitten etkilenmez');
+  d.clock.t += 9 * 60e3; assert.equal((await ask(d, '/pair/code')).status, 429); d.clock.t += 61e3; assert.equal((await ask(d, '/pair/code')).ok, true);
+});
+test('eşleştirme: yeni kod istemek yanlış sayısını sıfırlamaz; TV’nin başındaki kişi kilidi açar', async t => {
+  const d = await pairing(t), miss = async () => { await ask(d, '/pair/code'); return (await ask(d, '/pair', { code: d.wrong(await d.code()) })).code; };
+  for (let i = 0; i < 4; i++) { assert.equal(await miss(), 'wrong'); d.service.pairs.code = null; } assert.equal(await miss(), 'locked');
+  await d.post('/ui/code', { show: true }); const r = await ask(d, '/pair', { code: await d.code() }); assert.equal(r.ok, true); assert.equal(await state(d, r.key), 200);
+});
+test('eşleştirme: süresi geçen kod reddedilir', async t => {
+  const d = await pairing(t); await ask(d, '/pair/code'); const v = await d.code(); d.clock.t += 2 * 60e3; await ask(d, '/pair/code'); assert.equal(await d.code(), v, 'yeniden istemek süreyi uzatmaz');
+  d.clock.t += 61e3; const r = await ask(d, '/pair', { code: v }); assert.deepEqual([r.status, r.code, r.key], [403, 'expired', undefined]); await ask(d, '/pair/code'); assert.equal((await ask(d, '/pair', { code: await d.code() })).ok, true);
+});
+test('eşleştirme: TV’de kapatılan kod geçersizdir, ağdan hemen yenisi istenemez', async t => {
+  const d = await pairing(t); await ask(d, '/pair/code'); const v = await d.code(); await d.post('/ui/code', { show: false }); assert.equal(await d.code(), null);
+  assert.equal((await ask(d, '/pair', { code: v })).status, 429); assert.equal((await ask(d, '/pair/code')).status, 429); d.clock.t += 5 * 60e3 + 1; assert.equal((await ask(d, '/pair/code')).ok, true);
+});
+test('eşleştirme: başka bir site kod açtıramaz, kod deneyemez', async t => {
+  const d = await pairing(t);
+  for (const h of [{ origin: 'https://kotu.site' }, { origin: 'null' }, { 'content-type': 'text/plain' }]) { assert.equal((await ask(d, '/pair/code', {}, h)).status, 403); assert.equal(await d.code(), undefined); assert.equal((await ask(d, '/pair', { code: '1' }, h)).status, 403); }
+  assert.equal((await fetch(d.base + '/pair')).status, 405); assert.equal(d.service.pairs.wrong, 0); assert.equal((await ask(d, '/pair/code', {}, { origin: d.base })).ok, true, 'sayfanın kendisi sorabilir');
+});
+test('silinen cihazın anahtarı hemen geçersiz olur, ötekiler çalışır', async t => {
+  const d = await dev(t), other = d.service.pairs.add('Telefon'), [a] = d.service.pairs.list(); assert.equal(await state(d, d.k), 200);
+  await d.post('/ui/unpair', { id: a.id }); assert.equal(await state(d, d.k), 403); assert.equal((await d.post('/send', { u: 'https://youtu.be/abcdefghijk' })).code, 'key'); assert.equal((await d.post('/api/key', { key: 'ok' })).code, 'key'); assert.equal(d.tv.calls.length, 0);
+  assert.equal(await state(d, other), 200); assert.deepEqual(JSON.parse(fs.readFileSync(d.service.store.file, 'utf8')).devices.map(x => x.name), ['Telefon']);
+  const again = await startDev({ port: 0, file: d.service.store.file }); t.after(() => again.stop()); const b = { base: 'http://127.0.0.1:' + again.service.port }; assert.equal(await state(b, other), 200, 'yeniden başlayınca eşleşme durur'); assert.equal(await state(b, d.k), 403);
+});
+/* 1.6'dan güncellenen TV: kayıtta herkesin ortak anahtarı durur */
+async function upgraded(t) {
+  const file = path.join(os.tmpdir(), 'superapp-test-' + process.pid + '-eski.json'), old = 'abcdefghjk'; fs.writeFileSync(file, JSON.stringify({ token: old, remoteToken: null, playlist: null, links: [] })); t.after(() => fs.rmSync(file, { force: true }));
+  const d = await dev(t, { file }); d.old = old; d.swap = (key, name, headers) => ask(d, '/pair/old', { key, name }, headers); d.video = k => d.get('/send?k=' + k + '&u=https://youtu.be/abcdefghijk'); return d;
+}
+test('güncelleme: eski anahtar yalnızca link gönderir, telefon onunla kendi anahtarını alır', async t => {
+  const d = await upgraded(t), s = await ui(d); t.after(() => s.close());
+  assert.ok(!fs.readFileSync(d.service.store.file, 'utf8').includes(d.old), 'eski anahtar da düz yazılı kalmaz'); assert.equal(await state(d, d.old), 403); assert.equal((await ask(d, '/api/key?k=' + d.old, { key: 'ok' })).code, 'key'); assert.equal(d.tv.calls.length, 0);
+  assert.equal((await d.video(d.old)).ok, true, 'iPhone kestirmesi çalışır');
+  const a = await d.swap(d.old, 'iPhone'), b = await d.swap(d.old, 'iPhone'); for (const r of [a, b]) { assert.match(r.key, /^[0-9a-f]{32}$/); assert.equal(await state(d, r.key), 200); } assert.notEqual(a.key, b.key);
+  await soon(); assert.deepEqual(s.last('devices').list.map(x => [x.name, x.old]), [['', true], ['Deneme', false], ['iPhone', false], ['iPhone 2', false]]); assert.equal(s.last('devices').fresh, 'iPhone 2', 'TV yeni cihazı haber verir');
+});
+test('güncelleme: yanlış anahtar, yeni bir cihazın anahtarı ve başka site kendine anahtar alamaz', async t => {
+  const d = await upgraded(t); for (const key of ['abcdefghjj', '', undefined, null, d.k]) { const r = await d.swap(key, 'x'); assert.deepEqual([r.status, r.code, r.key], [403, 'old', undefined]); }
+  assert.equal((await d.swap(d.old, 'x', { origin: 'https://kotu.site' })).status, 403); assert.equal(d.service.pairs.list().length, 2);
+  const fresh = await dev(t); assert.equal((await ask(fresh, '/pair/old', { key: '' })).code, 'old'); assert.ok(!fresh.service.pairs.list().some(x => x.old), 'yeni kurulumda eski link yoktur');
+});
+test('güncelleme: bir cihaz silinince eski link de kapanır, silinen telefon onunla dönemez', async t => {
+  const d = await upgraded(t), a = await d.swap(d.old, 'iPhone'), b = await d.swap(d.old, 'Android'), id = n => d.service.pairs.list().find(x => x.name === n).id;
+  await d.post('/ui/unpair', { id: 'yok' }); assert.equal((await d.video(d.old)).ok, true, 'olmayan cihazı silmek bir şeyi kapatmaz');
+  await d.post('/ui/unpair', { id: id('iPhone') }); assert.equal(await state(d, a.key), 403); assert.equal((await d.swap(d.old, 'iPhone')).code, 'old'); assert.equal((await d.video(d.old)).code, 'key'); assert.equal(await state(d, b.key), 200, 'geçmiş olan öteki telefon çalışır');
+  const again = await startDev({ port: 0, file: d.service.store.file }); t.after(() => again.stop()); const x = { base: 'http://127.0.0.1:' + again.service.port }; assert.equal((await ask(x, '/pair/old', { key: d.old })).code, 'old'); assert.equal(await state(x, b.key), 200);
+});
+test('güncelleme: eski link listeden tek başına da kapatılır', async t => {
+  const d = await upgraded(t), a = await d.swap(d.old, 'iPhone'); await d.post('/ui/unpair', { id: d.service.pairs.list().find(x => x.old).id }); assert.equal((await d.swap(d.old, 'x')).code, 'old'); assert.equal((await d.video(d.old)).code, 'key'); assert.equal(await state(d, a.key), 200);
+});
+test('son kullanım: seyrek yazılır, her tuşta dosyaya yazılmaz', async t => {
+  const d = await pairing(t), at = () => d.service.pairs.list()[0].seen, t0 = at(); d.clock.t += 60e3; await state(d, d.k); assert.equal(at(), t0); d.clock.t += 10 * 60e3; await state(d, d.k); assert.equal(at(), d.clock.t);
 });
 
 test('başka siteler ekran kanalını okuyamaz', async t => {
@@ -119,7 +199,7 @@ test('liste kaydedilir ve servis yeniden başlayınca durur', async t => {
   assert.equal((await d.post('/api/playlist', { server: 'http://s.com', user: 'a', pass: 'b' })).ok, true); await soon();
   assert.equal(s.last('playlist').user, 'a');
   const again = JSON.parse(fs.readFileSync(d.service.store.file, 'utf8'));
-  assert.equal(again.playlist.pass, 'b'); assert.equal(again.token, d.k);
+  assert.equal(again.playlist.pass, 'b'); assert.equal(again.devices[0].name, 'Deneme');
   s.close();
 });
 

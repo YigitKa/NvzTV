@@ -29,7 +29,7 @@ Düz JavaScript ile yazılmış bir web uygulaması ve arka planda çalışan k�
 - **Canlı TV:** Tam ekran yayın üstünde program rehberi, izlerken açılan kanal paneli, kanal logoları, favoriler.
 - **Filmler ve diziler:** Afişler, türler, iki dilde arama, kaldığın yerden devam, geri sayımla sonraki bölüm, yeni bölüm işareti, tercih ettiğin dilde altyazı ve ses. Kendi ülkenin yapımlarında altyazı kendiliğinden açılmaz.
 - **Altyazı:** Videonun içindekiler (Samsung oynatıcısının göstermediği MP4 altyazıları dahil) ya da telefondan gönderdiğin `.srt`/`.vtt` dosyası.
-- **Telefon sayfası:** Ev ağında TV'nin kendisi sunar. Link gönder, film seç, kumandayı, dokunmatik alanı ve klavyeyi kullan, IPTV bilgini yaz.
+- **Telefon ve bilgisayar sayfası:** Ev ağında TV'nin kendisi sunar. Link gönder, film seç, kumandayı, dokunmatik alanı ve klavyeyi kullan, IPTV bilgini yaz. Her cihaz TV'deki kodla bir kez eşleşir.
 - **HDMI cihazları:** Konsolun ya da kutun kendi kutusunu alır. Ad verirsen logosu aranır.
 - **Home tuşu:** Samsung ekranı yerine NvzTV'ye döner. İstemezsen kapatılır.
 - **Hava durumu:** Seçtiğin şehir için. Arka plandaki gökyüzü oradaki saate ve havaya göre değişir.
@@ -42,9 +42,9 @@ Düz JavaScript ile yazılmış bir web uygulaması ve arka planda çalışan k�
 
 TV ekran görüntüsü almaya izin vermediği için resimler bilgisayarda, gerçek bir TV'nin uygulama simgeleriyle hazırlandı. Kanallar uydurmadır.
 
-## Telefondan
+## Telefondan ya da bilgisayardan
 
-Karekodu TV'de bir kez okut, telefonun ikinci bir kumandaya dönüşsün — telefona hiçbir şey kurmadan. Link gönder, film seç, yazı yaz, dokunmatik alanı ve yön tuşlarını kullan, IPTV listeni ekle; hepsi tarayıcıdan.
+TV'deki karekodu okut, ekranda çıkan 6 rakamlı kodu yaz, telefonun ikinci bir kumandaya dönüşsün — telefona hiçbir şey kurmadan. Link gönder, film seç, yazı yaz, dokunmatik alanı ve yön tuşlarını kullan, IPTV listeni ekle; hepsi tarayıcıdan.
 
 | | | | |
 |---|---|---|---|
@@ -52,6 +52,12 @@ Karekodu TV'de bir kez okut, telefonun ikinci bir kumandaya dönüşsün — tel
 | **Gönder** — link ya da arama | **İzle** — film seç | **Kumanda**, dokunmatik, klavye | **Ayarlar** — listeni ekle |
 
 Bunlar telefon sayfasının tarayıcıda alınmış gerçek ekran görüntüleridir.
+
+**Bilgisayarda** TV'nin Telefon sayfasında yazan adresi aç. Aynı sayfa geniş ekrana yerleşir, Kumanda sekmesinde klavye kumanda olur: oklar, Tamam için Enter, Geri için Esc ya da Backspace. Bir metin kutusundayken tuşlar kutuya yazar.
+
+**Eşleştirme** her cihazda bir kez yapılır. Kod 3 dakika geçerlidir, beş yanlış denemeden sonra eşleştirme 10 dakika kilitlenir. TV'de Ayarlar → Eşleşmiş cihazlar hepsini listeler; oradan sildiğin cihazın erişimi o anda biter.
+
+**1.6 ya da öncesinden güncelliyorsan** bağlı telefonlar kendiliğinden geçer. Listede bir de Eski karekod linki satırı olur: o linki bilen biri hâlâ kodsuz bağlanabilir. Bütün telefonların geçince satırı sil. Herhangi bir cihazı silince de kapanır.
 
 ## Hangi TV'lerde çalışır
 
@@ -76,7 +82,7 @@ NvzTV Samsung mağazasında yok; TV'nin geliştirici moduyla kurulur.
    ```
    apps2samsung-cli install dist/NvzTV.wgt --tv 192.168.1.50 --tizen-cert public
    ```
-4. **Listeni ekle.** NvzTV'de Canlı TV'yi aç, karekodu okut, bilgilerini telefonda yaz.
+4. **Listeni ekle.** NvzTV'de Canlı TV'yi aç, karekodu okut, TV'de çıkan kodu gir ve bilgilerini telefonda yaz.
 
 ### Yapay zekâ asistanıyla kur
 
@@ -98,7 +104,7 @@ IPTV bilgin ve izleme geçmişin TV'de durur. NvzTV'nin sunucusu, hesabı ya da 
 | [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos), GitHub ve jsDelivr üzerinden | Kanal logoları | Hangi logoların göründüğü |
 | YouTube | Gönderdiğin videoların başlığı ve resmi | Video adresi |
 
-Telefon sayfası TV'nin 8787 numaralı kapısından açılır ve yalnızca karekoddaki anahtarla komut kabul eder. Bağlantı şifresizdir (HTTP): güvenmediğin bir ağda kullanma, kapıyı internete açma.
+Telefon sayfası TV'nin 8787 numaralı kapısından açılır ve yalnızca TV ekranındaki kodla eşleşmiş cihazlardan komut kabul eder. Her cihazın kendi anahtarı vardır; TV anahtarın yalnızca özetini saklar ve cihazı Ayarlar'dan sildiğinde anahtar işe yaramaz olur. Bağlantı şifresizdir (HTTP): güvenmediğin bir ağda kullanma, kapıyı internete açma.
 
 ## Kendi Tizen TV uygulamanı mı yazıyorsun?
 
@@ -130,7 +136,7 @@ npm test
 ```
 
 - TV ekranı: http://localhost:8787/tv/ (ok tuşları, Enter, Esc). Dil denemek için sonuna `?dil=en` ya da `?dil=tr` ekle.
-- Telefon sayfası: komutun yazdığı adres
+- Telefon sayfası: http://localhost:8787/. TV ekranını başka bir sekmede açık tut: eşleştirme kodu orada çıkar
 - Deneme listesi: sunucu `http://localhost:8787/fake`, kullanıcı `test`, şifre `gizli&1`
 
 | Klasör | İçinde ne var |

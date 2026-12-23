@@ -82,14 +82,45 @@
   #kart h1 { margin:-26px 2px 6px; position:relative; } #kart .ana { margin:16px 0 10px; } #kart .ana + button { width:100%; } #kart .ozet { margin-top:16px; color:var(--sir); }
   #kart-durum { position:sticky; bottom:0; min-height:0; margin:0; color:var(--altin); font-weight:600; } #kart-durum:not(:empty) { padding:12px 16px; margin-top:12px; border-radius:18px; background:rgba(9,14,54,.92); } #kart-durum.hata { color:var(--hata); }
   .bolum { width:100%; display:flex; align-items:center; gap:13px; text-align:left; background:none; box-shadow:none; border-radius:14px; padding:9px 0; min-height:0; } .bolum .kare { width:118px; flex:none; border-radius:11px; } .bolum > span:last-child { min-width:0; flex:1; } .bolum .ad { margin:0 2px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  #s-esles .ana { margin-top:8px; } #kod { font-size:30px; font-weight:650; letter-spacing:.18em; text-align:center; font-variant-numeric:tabular-nums; } #kod::placeholder { letter-spacing:.18em; opacity:.45; } #kod-yeni { width:100%; margin-top:12px; }
+  .fareli { display:none; } .yon .bas { background:var(--altin); color:var(--koyu); }
+  /* Fare ve klavyeyle: yana kayan şeritlerin çubuğu görünür, üstüne gelinen düğme belli olur. */
+  @media (hover:hover) and (pointer:fine) {
+    .fareli { display:block; } .dokunmali { display:none; }
+    .serit { scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.5) transparent; padding-bottom:12px; }
+    button:hover:not(:disabled) { filter:brightness(1.12); } nav button:hover:not([aria-selected=true]) { background:rgba(255,255,255,.12); }
+    .genis:hover .kare,.afis button:hover .kare,.bolum:hover .kare { box-shadow:0 0 0 3px #fff; }
+  }
+  /* Bilgisayar: menü solda, içerik sağda; kaydırma çubuğu pencerenin kenarında kalsın diye boşluklar dolgudan gelir. */
+  @media (min-width:900px) {
+    main,#kart { scrollbar-color:rgba(255,255,255,.4) transparent; } body { flex-direction:row-reverse; --yan:max(28px,calc((100vw - 1180px) / 2)); }
+    main { max-width:none; margin:0; padding:34px var(--yan) 40px 44px; }
+    nav { flex:none; flex-direction:column; align-self:flex-start; width:204px; margin:34px 0 0 var(--yan); border-radius:28px; }
+    nav button { flex:none; flex-direction:row; justify-content:flex-start; gap:13px; min-height:52px; padding:0 18px; font-size:17px; border-radius:22px; }
+    #s-gonder,#durum { max-width:680px; } .eslesmemis main { padding:9vh 24px 40px; } .eslesmemis #s-esles,.eslesmemis #durum { max-width:460px; margin-left:auto; margin-right:auto; }
+    #s-kumanda { display:grid; grid-template-columns:330px 1fr; column-gap:36px; align-items:start; } #calan { grid-area:1/1/2/-1; }
+    .yon { grid-column:1; grid-row:2/span 3; width:100%; margin:0; } .yon button { min-height:84px; } #pad { grid-area:2/2; } .yaz { grid-area:3/2; } .ipucu { grid-area:4/2; }
+    #s-iptv { display:grid; grid-template-columns:1fr 1fr; column-gap:44px; align-items:start; } #s-iptv > div + div { margin-top:0 !important; } #s-iptv h1 { font-size:27px; }
+    .afis { grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:22px 16px; } .genis { width:236px; } .ikili { max-width:420px; }
+    #kart > div { max-width:760px; } #kart .ana { max-width:420px; } #kart .ana + button { width:auto; } #kapat { left:max(18px,calc(50vw - 366px)); }
+  }
 </style>
 </head>
 <body>
 <script>(function (h) { document.documentElement.className = h > 6 && h < 17 ? 'gunduz' : h > 5 && h < 20 ? 'aksam' : ''; })(new Date().getHours());</script>
 <main>
   <section id="s-esles" hidden>
-    <h1>[[Pair this phone with the TV]]</h1>
-    <p>[[Open NvzTV on the TV, go to Phone in the top menu and scan the QR code with your phone camera.]]</p>
+    <h1>[[Pair this device with the TV]]</h1>
+    <div id="kod-once">
+      <p>[[A 6-digit code appears on the TV and you type it here. You do this once on each phone and computer.]]</p>
+      <button class="ana" id="kod-al" type="button">{{lock}}[[Show the code on the TV]]</button>
+    </div>
+    <form id="f-kod" hidden>
+      <label for="kod">[[Code on the TV screen]] <input id="kod" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="7" pattern="\s*\d{3}\s?\d{3}\s*" title="[[6 digits]]" required></label>
+      <label for="cihaz">[[Name of this device]] <input id="cihaz" maxlength="40" autocomplete="off"></label>
+      <button class="ana" type="submit">{{link}}[[Pair]]</button>
+      <button id="kod-yeni" type="button">[[Get a new code]]</button>
+    </form>
   </section>
 
   <section id="s-gonder" hidden>
@@ -132,14 +163,15 @@
       <strong id="calan-ad"></strong>
       <label for="altyazi">{{sub}}[[Subtitles]] <select id="altyazi"></select></label>
       <label for="ses">{{audio}}[[Audio]] <select id="ses"></select></label>
-      <button type="button" id="dosya-ac">{{sub}}[[Send a subtitle file from the phone]]</button>
+      <button type="button" id="dosya-ac">{{sub}}[[Send a subtitle file]]</button>
       <input id="dosya" type="file" hidden>
     </div>
-    <div id="pad">[[In the browser, slide your finger to move the mouse and tap to click]]</div>
+    <div id="pad"><span class="dokunmali">[[In the browser, slide your finger to move the mouse and tap to click]]</span><span class="fareli">[[In the TV’s browser, drag here to move the mouse and click here to click]]</span></div>
     <form class="yaz" id="f-yaz">
       <input id="yazi" aria-label="[[Text to type on the TV]]" placeholder="[[Type on the TV from here]]" autocapitalize="off" autocomplete="off" enterkeyhint="send">
       <button type="submit">{{keyboard}}[[Type]]</button>
     </form>
+    <p class="fareli ipucu" style="margin-top:16px">[[On the keyboard, the arrows move, Enter is OK, and Esc or Backspace goes back. In the box above, keys type text.]]</p>
     <div class="yon">
       <button data-key="back" aria-label="[[Back]]">{{back}}</button><button data-key="up" aria-label="[[Up]]">{{up}}</button><button data-key="home" aria-label="[[Home screen]]">{{home}}</button>
       <button data-key="left" aria-label="[[Left]]">{{left}}</button><button data-key="ok" class="ok">[[OK]]</button><button data-key="right" aria-label="[[Right]]">{{right}}</button>
@@ -186,9 +218,11 @@
   const DIL = '{{lang}}', YEREL = '{{locale}}', SOZ = {{texts}}; // build.js doldurur
   const T = (s, v) => (SOZ[s] || s.replace(/\|\w+$/, '')).replace(/\{(\w+)\}/g, (m, k) => (v && v[k] !== undefined ? v[k] : m));
   const $ = id => document.getElementById(id), SIMGE = { play: '{{play}}' };
-  let k = new URLSearchParams(location.search).get('k');
-  try { if (k) localStorage.k = k; else k = localStorage.k; } catch (e) {}
+  const soru = new URLSearchParams(location.search), karekod = soru.has('qr'); // karekodla gelindi: kod hemen istenir
+  let k = ''; try { k = localStorage.k || ''; } catch (e) { /* gizli pencere */ }
+  let eski = soru.get('k') || k, tasima; k = k || eski; // önceki sürümün anahtarı linkte ya da tarayıcıda durur
   let tab = 'gonder', stateTimer, sayTimer;
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
 
   function say(text, bad, stay) {
     clearTimeout(sayTimer);
@@ -196,20 +230,46 @@
     if (text && !bad && !stay) sayTimer = setTimeout(() => say(''), 6000);
   }
   async function call(path, body, raw) {
-    const sep = path.includes('?') ? '&' : '?';
+    const sep = path.includes('?') ? '&' : '?', ilk = k;
     const opts = body === undefined ? {} : { method: 'POST', headers: { 'content-type': raw ? 'application/octet-stream' : 'application/json' }, body: raw ? body : JSON.stringify(body) };
     try {
       const r = await (await fetch(path + sep + 'k=' + encodeURIComponent(k || ''), opts)).json();
-      if (r.code === 'key') pair();
-      return r;
-    } catch (e) { return { ok: false, message: T('The TV cannot be reached. Is it on, and is the phone on the same Wi-Fi?') }; }
+      if (r.code !== 'key') return r;
+      const g = await tasi(ilk); if (g.ok) return call(path, body, raw);
+      if (g.code) { pair(); return r; } return g; // TV'ye ulaşılamadıysa eski anahtar durur, sonra yine denenir
+    } catch (e) { return { ok: false, message: T('The TV cannot be reached. Is it on, and is this device on the same network?') }; }
   }
-  function pair() { $('nav').hidden = true; for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 's-esles'; clearInterval(stateTimer); }
+  /* ---- Eşleştirme: TV'de çıkan kod bir kez yazılır, bu cihaza ait anahtar tarayıcıda kalır. Cihaz TV'den silinirse yeniden buraya dönülür. ---- */
+  /* Önceki sürümde eşleşmiş telefon: herkeste aynı olan anahtar, sorulmadan bu cihazın kendi anahtarıyla değişir. Aynı anda giden istekler tek değişimi bekler. */
+  function tasi(ilk) {
+    if (k && k !== ilk) return Promise.resolve({ ok: true }); if (!eski) return Promise.resolve({ code: 'old' });
+    return tasima = tasima || call('/pair/old', { key: eski, name: cihazAdi() }).then(r => { tasima = null; if (r.ok || r.code) eski = ''; if (r.ok) { keep(r.key); kestirme(); } return r; });
+  }
+  const cihazAdi = () => (/Android/.exec(navigator.userAgent) || /iPhone|iPad|Windows|Mac|Linux/.exec(navigator.userAgent) || [''])[0];
+  const kestirme = () => { $('adres').textContent = location.origin + '/send?k=' + k + '&u='; };
+  function keep(key) { k = key; try { if (k) localStorage.k = k; else localStorage.removeItem('k'); } catch (e) { /* gizli pencere: sayfa açık kaldıkça geçerli */ } }
+  function pair() {
+    if (!$('s-esles').hidden) return; keep(''); clearInterval(stateTimer); if (!$('kart').hidden) kartKapat(); say('');
+    $('nav').hidden = true; document.body.className = 'eslesmemis'; for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 's-esles'; kodSor(false);
+    if (!$('cihaz').value) $('cihaz').value = cihazAdi();
+  }
+  function kodSor(on) { $('kod-once').hidden = on; $('f-kod').hidden = !on; $('kod').value = ''; $(on ? 'kod' : 'kod-al').focus(); }
+  /* Beklemedeyken de kod yazılabilir: TV'nin başındaki kişi kodu oradan gösterebilir. */
+  async function kodAl() { say(''); const r = await call('/pair/code', {}); if (r.ok || r.code === 'locked') kodSor(true); if (!r.ok) say(r.message, true); }
+  $('kod-al').onclick = $('kod-yeni').onclick = kodAl;
+  $('f-kod').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('.ana'); if (b.disabled) return; b.disabled = true;
+    const r = await call('/pair', { code: $('kod').value, name: $('cihaz').value }); b.disabled = false;
+    if (r.ok) { keep(r.key); basla(); return say(r.message); }
+    if (r.code) kodSor(r.code !== 'expired'); say(r.message, true);
+  };
   function show(t) {
     tab = t; say('');
     for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 's-' + t;
     for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.tab === t);
     if (t === 'izle') izleAc(); else refresh();
+    if (t === 'kumanda' && document.activeElement) document.activeElement.blur(); // Enter sekmeye değil TV'ye gitsin
+    if (t === 'gonder' && matchMedia('(hover:hover) and (pointer:fine)').matches) $('link').focus();
   }
 
   async function send(text) {
@@ -220,6 +280,7 @@
     if (r.ok) { $('link').value = ''; refresh(); }
   }
   $('f-gonder').onsubmit = e => { e.preventDefault(); send($('link').value); };
+  $('link').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send($('link').value); } };
   // Yapıştırır yapıştırmaz gönder: tek adım.
   $('link').addEventListener('paste', () => setTimeout(() => { if (/^\s*https?:\/\/\S+\s*$/i.test($('link').value)) send($('link').value); }, 0));
 
@@ -267,7 +328,18 @@
     say(r.message, !r.ok); e.target.value = '';
   };
 
-  for (const b of document.querySelectorAll('[data-key]')) b.onclick = async () => { const r = await call('/api/key', { key: b.dataset.key }); if (!r.ok) say(r.message, true); };
+  /* Tuşlar sırayla gider: hızlı basınca yer değiştirmesinler. Biri TV'ye ulaşmazsa arkasında birikenler de atılır, sonradan topluca gitmez. */
+  let kuyruk = Promise.resolve(), bekleyen = 0, dizi = 0;
+  function tus(key) { const d = dizi; bekleyen++; kuyruk = kuyruk.then(() => (d === dizi ? call('/api/key', { key }) : null)).then(r => { bekleyen--; if (r && !r.ok) { dizi++; say(r.message, true); } }); }
+  for (const b of document.querySelectorAll('[data-key]')) b.onclick = e => { tus(b.dataset.key); if (e.detail) b.blur(); }; // fareyle basıldıysa Enter o düğmede kalmasın
+  /* Klavye: Kumanda sekmesinde oklar, Enter ve Esc/Backspace TV'ye gider. Yazı kutusundayken yazıya; Esc kutudan çıkarır. Tab ile gelinen düğmede Enter o düğmeye basar. */
+  const TUS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back', Backspace: 'back' }; let sonTus = 0;
+  addEventListener('keydown', e => {
+    const key = TUS[e.key], a = document.activeElement; if (!key || $('s-kumanda').hidden || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (a && a.matches('input,select')) { if (e.key === 'Escape') a.blur(); return; } if (a && a.matches('button') && e.key === 'Enter') return;
+    e.preventDefault(); if (e.repeat && (bekleyen || Date.now() - sonTus < 110)) return; sonTus = Date.now(); tus(key);
+    const b = document.querySelector('[data-key=' + key + ']'); b.classList.add('bas'); setTimeout(() => b.classList.remove('bas'), 140);
+  });
   $('f-yaz').onsubmit = async e => {
     e.preventDefault();
     const r = await call('/api/text', { text: $('yazi').value, enter: true });
@@ -305,7 +377,7 @@
   }
   let yerT, yerRun = 0; async function yerAra() {
     clearTimeout(yerT); const q = $('yer').value.trim(), run = ++yerRun, u = $('yerler'), soz = t => { $('yer-soz').textContent = t; }; if (q.length < 2) { u.hidden = true; return soz(''); }
-    let l; try { l = await yerBul(q); } catch (e) { if (run === yerRun) { u.hidden = true; soz(T('The search failed. Is your phone online?')); } return; } if (run !== yerRun) return;
+    let l; try { l = await yerBul(q); } catch (e) { if (run === yerRun) { u.hidden = true; soz(T('The search failed. Is this device online?')); } return; } if (run !== yerRun) return;
     u.textContent = ''; u.hidden = !l.length; soz(l.length ? '' : T('“{q}” was not found. Try only the name of the city or district.', { q }));
     for (const x of l) { const li = yap('li'), b = yap('button', '', x.name); b.type = 'button'; if (x.alt) b.appendChild(yap('small', '', x.alt)); b.onclick = async () => { say(T('Sending to the TV…')); const r = await call('/api/place', { name: x.name, lat: x.lat, lon: x.lon, cc: x.cc }); say(r.message, !r.ok); if (r.ok) { $('yer').value = ''; u.hidden = true; refresh(); } }; li.appendChild(b); u.appendChild(li); }
   }
@@ -380,13 +452,14 @@
 
   for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(b.dataset.tab);
   $('ios').hidden = !/iPhone|iPad|iPod/.test(navigator.userAgent);
-  $('adres').textContent = location.origin + '/send?k=' + (k || '') + '&u=';
-  if (!k) return pair();
   /* #iptv ve #weather (eski adıyla #hava) aynı sekmeyi açar; TV'deki karekod hangisi içinse o üstte durur. */
   const git = h => { if (!/^#(gonder|izle|kumanda|iptv|hava|weather)$/.test(h)) return false; const hava = h === '#hava' || h === '#weather'; $('s-iptv').prepend($(hava ? 'b-hava' : 'b-iptv')); show(hava ? 'iptv' : h.slice(1)); return true; };
-  $('nav').hidden = false; if (!git(location.hash)) show('gonder');
-  addEventListener('hashchange', () => git(location.hash));
-  stateTimer = setInterval(() => { if (!document.hidden && tab === 'kumanda') refresh(); }, 3000);
+  function basla() {
+    kestirme(); $('nav').hidden = false; document.body.className = ''; if (!git(location.hash)) show('gonder');
+    clearInterval(stateTimer); stateTimer = setInterval(() => { if (!document.hidden && tab === 'kumanda') refresh(); }, 3000);
+  }
+  addEventListener('hashchange', () => { if (k) git(location.hash); });
+  if (k) basla(); else { pair(); if (karekod) kodAl(); }
 })();
 </script>
 </body>

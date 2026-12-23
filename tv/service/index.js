@@ -106,20 +106,13 @@ function classify(text, apps) {
 
 function Store(file) {
   this.file = file || null;
-  this.data = { token: null, remoteToken: null, playlist: null, links: [] };
+  this.data = { remoteToken: null, playlist: null, links: [], devices: [] };
   if (!this.file) this.file = Store.findFile();
   try {
     var saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     for (var k in saved) this.data[k] = saved[k];
   } catch (e) { /* ilk açılış */ }
-  if (!this.data.token) {
-    var abc = 'abcdefghjkmnpqrstuvwxyz23456789';
-    var bytes = crypto.randomBytes(10);
-    var t = '';
-    for (var i = 0; i < bytes.length; i++) t += abc[bytes[i] % abc.length];
-    this.data.token = t;
-    this.save();
-  }
+  if (!Array.isArray(this.data.devices)) this.data.devices = [];
 }
 Store.findFile = function () {
   var dirs = [path.join(__dirname, '..', '..', '..', 'data'), '/home/owner/share', os.tmpdir()];
@@ -136,6 +129,93 @@ Store.findFile = function () {
 Store.prototype.save = function () {
   if (!this.file) return;
   try { fs.writeFileSync(this.file, JSON.stringify(this.data)); } catch (e) { console.log('Kayıt yazılamadı: ' + e.message); }
+};
+
+/* ---------- Eşleşmiş cihazlar ----------
+ * Her telefon ve bilgisayarın kendi anahtarı var; TV yalnızca özetini saklar, biri silinince ötekiler çalışmaya devam eder.
+ * Yeni cihaz, TV ekranında çıkan kodu yazarak anahtar alır: kodu görmek için odada olmak gerekir. */
+var CODE_LIFE = 3 * 60000;   // kod bu kadar geçerli
+var CODE_TRIES = 5;          // bu kadar yanlıştan sonra kod geçersiz olur
+var CODE_LOCK = 10 * 60000;  // ve bu süre ağdan yeni kod istenemez
+var CODE_QUIET = 5 * 60000;  // TV'de kod kapatıldıysa da bir süre istenemez
+var SEEN_STEP = 10 * 60000;  // "son kullanım" bundan sık yazılmaz: her tuşta dosyaya yazılmasın
+
+function Pairs(service, opts) {
+  opts = opts || {};
+  this.s = service;
+  this.now = opts.now || Date.now;
+  this.code = null;  // { value, until }
+  this.wrong = 0;    // yanlış denemeler; yeni kod istemek sıfırlamaz, yoksa her kodda baştan denenirdi
+  this.wrongAt = 0;
+  this.shut = 0;     // bu ana kadar ağdan kod istenemez
+  this.adopt();
+}
+/* 1.6 ve öncesinde herkesin anahtarı aynıydı. O anahtar listede silinebilir tek bir satır olur: yalnızca link gönderir
+ * (iPhone kestirmesi bozulmasın) ve telefon sayfası onunla kendi anahtarını alır. */
+Pairs.prototype.adopt = function () {
+  var data = this.s.store.data, key = data.token;
+  if (!key) return;
+  data.devices = data.devices.filter(function (d) { return !d.old; }).concat({ id: crypto.randomBytes(6).toString('hex'), name: '', hash: Pairs.hash(key), added: this.now(), seen: 0, old: true });
+  delete data.token;
+  this.s.store.save();
+};
+/* Ad TV ekranında görünür: satır sonu, görünmez ve yazı yönünü çeviren karakterler atılır. */
+Pairs.clean = function (name) { return String(name || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); };
+Pairs.hash = function (key) { return crypto.createHash('sha256').update(String(key), 'utf8').digest('hex'); };
+Pairs.prototype.all = function () { return this.s.store.data.devices; };
+Pairs.prototype.list = function () { return this.all().map(function (d) { return { id: d.id, name: d.name, added: d.added, seen: d.seen, old: !!d.old }; }); };
+Pairs.prototype.find = function (key) {
+  if (!key) return null;
+  var h = Pairs.hash(key), t = this.now(), d = this.all().filter(function (x) { return x.hash === h; })[0];
+  if (!d) return null;
+  if (t - d.seen > SEEN_STEP) { d.seen = t; this.changed(); }
+  return d;
+};
+Pairs.prototype.changed = function (fresh) {
+  this.s.store.save();
+  this.s.emit('devices', { list: this.list(), fresh: fresh || null });
+};
+/* Yeni anahtar yalnızca burada, bir kez görünür. */
+Pairs.prototype.add = function (name) {
+  var key = crypto.randomBytes(16).toString('hex'), t = this.now(), l = this.all(), n = 1, base = name;
+  function taken(x) { return l.some(function (d) { return d.name === x; }); }
+  while (taken(name)) name = base + ' ' + (++n);
+  l.push({ id: crypto.randomBytes(6).toString('hex'), name: name, hash: Pairs.hash(key), added: t, seen: t });
+  this.changed(name);
+  return key;
+};
+/* Eski ortak link de kapanır: silinen cihaz onu biliyorsa kodsuz geri dönerdi. */
+Pairs.prototype.remove = function (id) {
+  if (!this.all().some(function (d) { return d.id === id; })) return;
+  this.s.store.data.devices = this.all().filter(function (d) { return d.id !== id && !d.old; });
+  this.changed();
+};
+Pairs.prototype.live = function () { return this.code && this.code.until > this.now() ? this.code : null; };
+Pairs.prototype.card = function () { var c = this.live(); return c ? { value: c.value, left: c.until - this.now() } : null; };
+/* Kod TV'den istenirse (own) bekleme kalkar: ağdaki biri kilitleyip ev sahibini dışarıda bırakamaz. */
+Pairs.prototype.show = function (own) {
+  if (own) this.shut = this.wrong = 0;
+  else if (this.shut > this.now()) return false;
+  if (!this.live() || own) this.code = { value: String(crypto.randomBytes(4).readUInt32BE(0) % 1000000 + 1000000).slice(1), until: this.now() + CODE_LIFE };
+  this.s.emit('code', this.card());
+  return true;
+};
+Pairs.prototype.drop = function (wait) {
+  this.code = null;
+  if (wait) this.shut = this.now() + wait;
+  this.s.emit('code', null);
+};
+/* 'ok' | 'wrong' | 'expired' | 'locked' */
+Pairs.prototype.enter = function (value) {
+  var c = this.live(), t = this.now();
+  if (!c) return this.shut > t ? 'locked' : 'expired';
+  if (String(value || '').replace(/\s/g, '') === c.value) { this.wrong = 0; this.drop(); return 'ok'; }
+  if (t - this.wrongAt > CODE_LOCK) this.wrong = 0;
+  this.wrongAt = t;
+  if (++this.wrong < CODE_TRIES) return 'wrong';
+  this.wrong = 0;
+  this.drop(CODE_LOCK);
+  return 'locked';
 };
 
 /* ---------- TV kumanda bağlantısı (port 8002, en küçük WebSocket istemcisi) ---------- */
@@ -378,6 +458,7 @@ function Service(opts) {
   this.ui = { visible: false, playing: null };
   this.pending = [];
   this.server = null;
+  this.pairs = new Pairs(this, opts.pairs);
   this.home = new HomeKey(this, opts.home);
   this.watchHome = !!this.tizen;
 }
@@ -446,7 +527,7 @@ Service.prototype.emit = function (event, data) {
 };
 
 Service.prototype.hello = function () {
-  return { token: this.store.data.token, port: this.port, ips: this.ips(), playlist: this.store.data.playlist, place: this.store.data.place || null, links: this.store.data.links, sleep: this.store.data.sleep || 0, paired: !!this.store.data.remoteToken };
+  return { port: this.port, devices: this.pairs.list(), code: this.pairs.card(), ips: this.ips(), playlist: this.store.data.playlist, place: this.store.data.place || null, links: this.store.data.links, sleep: this.store.data.sleep || 0, paired: !!this.store.data.remoteToken };
 };
 
 Service.prototype.handle = function (req, res) {
@@ -467,6 +548,7 @@ Service.prototype.handle = function (req, res) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
     return res.end(page);
   }
+  if (p === '/pair' || p === '/pair/code' || p === '/pair/old') return this.handlePair(req, res, p);
   if (this.staticHandler && this.staticHandler(req, res, p)) return;
   if (p !== '/send' && p.indexOf('/api/') !== 0) return this.json(res, 404, { ok: false, message: this.t('There is no such page.') });
 
@@ -481,10 +563,40 @@ Service.prototype.handle = function (req, res) {
       else data = { u: text };
     }
     // Anahtar olmadan kimse (kötü niyetli bir web sitesi dahil) TV'ye bir şey gönderemez.
-    var key = String(u.query.k || data.k || '');
-    if (key !== self.store.data.token) return self.json(res, 403, { ok: false, code: 'key', message: self.t('This phone is not paired with the TV. Scan the QR code on the TV.') });
+    var who = self.pairs.find(String(u.query.k || data.k || ''));
+    if (!who || (who.old && p !== '/send')) return self.json(res, 403, { ok: false, code: 'key', message: self.t('This device is not paired with the TV. Enter the code from the TV screen once.') });
     if (p === '/send' && u.query.u) u.query.u = rawTail(req.url) || u.query.u;
     self.route(p, req.method, u.query, data, body, res);
+  });
+};
+
+/* Eşleştirme: anahtarsız gelinebilen tek yer. /pair/code kodu TV ekranında gösterir, /pair kodu, /pair/old önceki sürümün anahtarını alıp yeni anahtar verir. */
+Service.prototype.handlePair = function (req, res, p) {
+  var self = this, origin = req.headers.origin;
+  if (req.method !== 'POST') return this.json(res, 405, { ok: false, message: this.t('This address only accepts POST.') });
+  // Evdeki bir tarayıcıda açılan başka bir site TV'de kod açtıramasın, kod deneyemesin: JSON türü, izin vermediğimiz bir ön soru gerektirir.
+  if ((origin && origin !== 'http://' + req.headers.host) || !/^application\/json/i.test(req.headers['content-type'] || '')) return this.json(res, 403, { ok: false });
+  readBody(req, function (err, body) {
+    if (err) return self.json(res, 413, { ok: false });
+    var data = {}, pairs = self.pairs, was;
+    try { data = JSON.parse(body.toString('utf8')) || {}; } catch (e) { /* boş */ }
+    function no(status, code, message) { self.json(res, status, { ok: false, code: code, message: message }); }
+    function locked() { no(429, 'locked', self.t('New codes are paused for {n} min. To get one now, open Phone on the TV and choose “Show a code”.', { n: Math.max(1, Math.ceil((pairs.shut - pairs.now()) / 60000)) })); }
+    if (p === '/pair/code') {
+      if (!self.clients.length || !self.ui.visible) return no(200, 'closed', self.t('The code appears in NvzTV. Open NvzTV on the TV, then try again.'));
+      if (!pairs.show()) return locked();
+      return self.json(res, 200, { ok: true, message: '' });
+    }
+    function yes() { self.json(res, 200, { ok: true, key: pairs.add(Pairs.clean(data.name) || self.t('Unnamed device')), message: self.t('This device is paired.') }); }
+    if (p === '/pair/old') {
+      was = pairs.find(data.key);
+      return was && was.old ? yes() : no(403, 'old', self.t('This device is not paired with the TV. Enter the code from the TV screen once.'));
+    }
+    var state = pairs.enter(data.code);
+    if (state === 'locked') return locked();
+    if (state === 'expired') return no(403, state, self.t('This code is no longer valid. Get a new one.'));
+    if (state === 'wrong') return no(403, state, self.t('That is not the code on the TV. Tries left: {n}', { n: CODE_TRIES - pairs.wrong }));
+    yes();
   });
 };
 
@@ -630,6 +742,10 @@ Service.prototype.handleUi = function (req, res, p) {
       return self.power(String(data.what || ''), function (ok, message) { self.json(res, 200, { ok: ok, message: message }); });
     } else if (p === '/ui/sleep') {
       return self.sleep(Number(data.min) || 0, function (ok, message) { self.json(res, 200, { ok: ok, message: message, at: self.store.data.sleep || 0 }); });
+    } else if (p === '/ui/code') { // kodu gösteren de kapatan da TV'nin başındaki kişi
+      if (data.show) self.pairs.show(true); else self.pairs.drop(CODE_QUIET);
+    } else if (p === '/ui/unpair') {
+      self.pairs.remove(String(data.id || ''));
     } else if (p === '/ui/clear-links') {
       self.store.data.links = [];
       self.store.save();
@@ -909,6 +1025,7 @@ module.exports = {
   Service: Service,
   Remote: Remote,
   HomeKey: HomeKey,
+  Pairs: Pairs,
   classify: classify,
   makePlaylist: makePlaylist,
   frame: frame,

@@ -51,6 +51,6 @@ exports.startDev = async function (opts) {
   return { service, tv, stop() { service.stop(); tv.close(); } };
 };
 if (require.main === module) exports.startDev().then(d => {
-  console.log('TV ekranı:   http://localhost:' + d.service.port + '/tv/\nTelefon:     http://localhost:' + d.service.port + '/?k=' + d.service.store.data.token);
+  console.log('TV ekranı:   http://localhost:' + d.service.port + '/tv/\nTelefon:     http://localhost:' + d.service.port + '/  (kodu TV ekranı gösterir)');
   setInterval(() => { while (d.tv.calls.length) { const c = d.tv.calls.shift(); console.log('SAHTE TV <-', c.method, c.path, c.body); } }, 300);
 });

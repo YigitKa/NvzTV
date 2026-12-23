@@ -36,8 +36,9 @@ bir adım banaysa dur, tam olarak ne yapacağımı söyle ve bekle.
    Kullandığı sertifikayı saklamamı hatırlat: güncelleme aynı sertifikayla
    imzalanmalı, yoksa listemi ve izleme geçmişimi kaybederim.
 6. Kurulumu benimle tamamla: TV'de NvzTV'yi aç, Canlı TV'yi aç; karekodu
-   telefonumla okutup Xtream ya da M3U bilgilerimi yazarım. Sonra hava durumu
-   için şehrimi seçmeme ve Ayarlar'da HDMI girişlerimi adlandırmama yardım et.
+   telefonumla okutur, TV'de çıkan 6 rakamlı kodu girer ve Xtream ya da M3U
+   bilgilerimi yazarım. Sonra hava durumu için şehrimi seçmeme ve Ayarlar'da
+   HDMI girişlerimi adlandırmama yardım et.
 
 Uyman gereken kurallar:
 - IPTV kullanıcı adımı ya da şifremi, TV'min adresini veya herhangi bir kişisel

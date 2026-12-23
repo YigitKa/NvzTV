@@ -36,8 +36,9 @@ whenever a step is mine, stop and tell me exactly what to do, then wait.
    Remind me to keep the certificate it uses: an update must be signed with the
    same one, or I lose my list and watch history.
 6. Set it up with me: open NvzTV on the TV, open Live TV, and I will scan the QR
-   code and type my Xtream or M3U details on my phone. Then help me pick my city
-   for the weather and name my HDMI inputs in Settings.
+   code, enter the 6-digit code the TV shows, and type my Xtream or M3U details
+   on my phone. Then help me pick my city for the weather and name my HDMI
+   inputs in Settings.
 
 Rules you must follow:
 - Never put my IPTV username or password, my TV's address, or any personal

@@ -4,7 +4,7 @@
 
   /* ---- TV'nin içindeki servisle bağlantı (telefondan gelenler buradan geçer) ---- */
   const link = S.link = {
-    base: 'http://127.0.0.1:8787', info: null, links: [], playing: null, problem: '',
+    base: 'http://127.0.0.1:8787', info: null, links: [], devices: [], playing: null, problem: '',
     start() {
       if (window.SUPERAPP_BASE) this.base = window.SUPERAPP_BASE;
       if (tz) this.wake();
@@ -26,7 +26,7 @@
         setTimeout(() => this.connect(), 2000);
       };
       on('hello', d => {
-        misses = 0; this.info = d; this.links = d.links || []; this.problem = ''; S.app.asleep(d.sleep);
+        misses = 0; this.info = d; this.links = d.links || []; this.devices = d.devices || []; this.problem = ''; S.code.set(d.code); S.app.asleep(d.sleep);
         const mine = S.app.playlist;
         if (d.playlist && JSON.stringify(d.playlist) !== JSON.stringify(mine)) S.app.setPlaylist(d.playlist);
         else if (!d.playlist && mine) this.savePlaylist(mine);
@@ -35,6 +35,8 @@
         this.push(); S.app.changed();
       });
       on('links', d => { this.links = d; S.app.changed(); });
+      on('code', d => S.code.set(d));
+      on('devices', d => { this.devices = d.list; if (S.app.detail && S.app.detail.devices) S.app.detail.update(); S.app.changed(); if (d.fresh) S.toast(S.t('{name} is paired.', { name: d.fresh }), 6000); });
       on('playlist', d => { S.app.setPlaylist(d, true); S.toast(S.t('IPTV list added: {name}', { name: d.name })); });
       on('place', d => { this.due = null; S.weather.move(d); const v = S.app.detail; if (v && v.city) S.app.close(); S.app.changed(); S.toast(S.t('The weather is now for {place}.', { place: d.name })); });
       on('play', d => S.player.open({ id: 'l:' + d.url, kind: 'link', name: decode(d.url), urls: [d.url] }));
@@ -82,9 +84,25 @@
     expect(stay) { return Promise.race([this.post('/ui/expect', { stay: !!stay }), new Promise(r => setTimeout(r, 300))]); },
     open(u) { this.post('/ui/open', { u }).then(r => S.toast(r.message)).catch(() => S.toast(S.t('The link could not be opened.'))); },
     clear() { this.links = []; this.post('/ui/clear-links', {}).catch(() => {}); S.app.changed(); },
-    address(page) { const i = this.info; return i && i.ips.length ? 'http://' + i.ips[0] + ':' + i.port + '/?k=' + i.token + (page ? '#' + page : '') : null; }
+    /* Telefon sayfasının adresi. Karekoddakinde ?qr var: sayfa kodu kendisi ister. Anahtar adreste durmaz, linki gören giremez. */
+    site() { const i = this.info; return i && i.ips.length ? 'http://' + i.ips[0] + ':' + i.port : null; },
+    address(page) { const a = this.site(); return a && a + '/?qr' + (page ? '#' + page : ''); },
+    code(show) { this.post('/ui/code', { show }).catch(() => S.toast(S.t('The service on the TV cannot be reached.'))); },
+    unpair(id) { this.post('/ui/unpair', { id }).catch(() => S.toast(S.t('The service on the TV cannot be reached.'))); }
   };
   const decode = u => { try { return decodeURIComponent(u.split(/[?#]/)[0].split('/').pop()) || u; } catch (e) { return u; } };
+
+  /* ---- Eşleştirme kodu: yeni telefon ya da bilgisayar isteyince köşede durur. Odağı almaz, film sürer; Geri kapatır ---- */
+  S.code = {
+    el: null, gone: 0,
+    set(d) {
+      if (this.el) { this.el.remove(); this.el = null; this.gone = Date.now(); } clearTimeout(this.t); if (!d) return;
+      this.el = S.el('div', { id: 'code', role: 'status' }, [S.el('p', { text: S.t('Enter this code on the new device') }), S.el('b', { text: d.value.slice(0, 3) + ' ' + d.value.slice(3) }), S.el('small', { text: S.t('It works for {n} min. If nobody here asked for it, press Back.', { n: Math.max(1, Math.round(d.left / 60000)) }) })]);
+      document.body.appendChild(this.el); this.t = setTimeout(() => this.set(null), d.left);
+    },
+    /* Basılı kalan Geri tuşu, kodu kapattıktan sonra sayfayı da kapatmasın. */
+    key(k) { if (k !== 'back') return false; if (this.el) { this.set(null); S.link.code(false); return true; } return Date.now() - this.gone < 400; }
+  };
 
   /* ---- "Emin misin?" kutusu: Hayır seçili gelir, Geri tuşu da Hayır demektir ---- */
   S.sure = {
@@ -229,6 +247,7 @@
     const k = S.KEY[e.keyCode];
     if (!k) return;
     if (S.splash.on) { S.splash.skip(); e.preventDefault(); return; }
+    if (S.code.key(k)) { e.preventDefault(); return; }
     if (S.sure.el) { S.sure.key(k); e.preventDefault(); return; }
     const r = S.player.active ? S.player.key(k) : app.key(k);
     if (r !== false || !typing) e.preventDefault();

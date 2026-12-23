@@ -29,7 +29,7 @@ It is a plain JavaScript web app with a small background service: no framework, 
 - **Live TV:** Full-screen picture with the guide on top, a channel panel while watching, channel logos, favourites.
 - **Movies and series:** Posters, genres, search in two languages, resume, next episode with a countdown, new-episode marks, subtitles and audio in the language you prefer. Subtitles stay off for productions from your own country.
 - **Subtitles:** Those inside the video (also the MP4 kind that Samsung's player does not show), or an `.srt`/`.vtt` file sent from the phone.
-- **Phone page:** Served by the TV on your home network. Send a link, pick a movie, use the remote, touchpad and keyboard, enter IPTV details.
+- **Phone and computer page:** Served by the TV on your home network. Send a link, pick a movie, use the remote, touchpad and keyboard, enter IPTV details. Each device is paired once with a code from the TV.
 - **HDMI devices:** A console or box gets its own tile. Name it and its logo is looked up.
 - **Home button:** Returns to NvzTV instead of Samsung's screen. Can be turned off.
 - **Weather:** For the city you choose. The sky in the background follows the hour and the weather there.
@@ -42,9 +42,9 @@ It is a plain JavaScript web app with a small background service: no framework, 
 
 The pictures were made on a computer with the app icons of a real TV, because the TV does not allow screenshots. The channels are made up.
 
-## From your phone
+## From your phone or computer
 
-Scan the QR code on the TV once and your phone turns into a second remote — with nothing to install on it. Send a link, pick a movie, type, use the touchpad and d-pad, and add your IPTV list, all from the browser.
+Scan the QR code on the TV, enter the 6-digit code it shows, and your phone turns into a second remote — with nothing to install on it. Send a link, pick a movie, type, use the touchpad and d-pad, and add your IPTV list, all from the browser.
 
 | | | | |
 |---|---|---|---|
@@ -52,6 +52,12 @@ Scan the QR code on the TV once and your phone turns into a second remote — wi
 | **Send** a link or search | **Watch** — pick a movie | **Remote**, touchpad, keyboard | **Settings** — add your list |
 
 These are live screenshots of the phone page, taken in a browser.
+
+**On a computer,** open the address written on the TV's Phone page. The same page uses the wide screen, and in the Remote tab the keyboard works as a remote: arrows, Enter for OK, Esc or Backspace for Back. While you are in a text box, the keys write there.
+
+**Pairing** is done once per device. The code works for 3 minutes, and after five wrong tries pairing is locked for 10 minutes. Settings → Paired devices on the TV lists them; a device you remove there loses access at once.
+
+**Updating from 1.6 or earlier:** phones that were already connected switch over by themselves. The list then also has a row called Old QR link: anyone who knows that link can still connect without a code. Remove the row when all your phones have switched. It also closes when you remove any device.
 
 ## Compatibility
 
@@ -76,7 +82,7 @@ NvzTV is not in Samsung's store. It is installed through the TV's developer mode
    ```
    apps2samsung-cli install dist/NvzTV.wgt --tv 192.168.1.50 --tizen-cert public
    ```
-4. **Add your list.** Open Live TV in NvzTV, scan the QR code and type your details on the phone.
+4. **Add your list.** Open Live TV in NvzTV, scan the QR code, enter the code shown on the TV and type your details on the phone.
 
 ### Install with an AI assistant
 
@@ -98,7 +104,7 @@ Your IPTV details and watch history stay on the TV. There is no NvzTV server, ac
 | [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) through GitHub and jsDelivr | Channel logos | Which logos are shown |
 | YouTube | Title and picture of videos you sent | Video address |
 
-The phone page runs on port 8787 of the TV. It accepts commands only with the key in the QR code. The connection is plain HTTP: do not use it on a network you do not trust and do not open the port to the internet.
+The phone page runs on port 8787 of the TV. It accepts commands only from devices paired with the code on the TV screen. Each device has its own key; the TV stores only a hash of it, and removing the device in Settings makes the key useless. The connection is plain HTTP: do not use it on a network you do not trust and do not open the port to the internet.
 
 ## Building your own Tizen TV app?
 
@@ -130,7 +136,7 @@ npm test
 ```
 
 - TV screen: http://localhost:8787/tv/ (arrow keys, Enter, Esc). Add `?dil=en` or `?dil=tr` to try a language.
-- Phone page: the address the command prints
+- Phone page: http://localhost:8787/. Keep the TV screen open in another tab: it shows the pairing code
 - Test list: server `http://localhost:8787/fake`, user `test`, password `gizli&1`
 
 | Folder | Contents |

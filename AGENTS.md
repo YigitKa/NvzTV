@@ -5,7 +5,7 @@ NvzTV is a home screen and IPTV player for Samsung Tizen TVs: plain JavaScript l
 ## Commands
 
 ```
-npm run dev      # TV screen at http://localhost:8787/tv/, phone page at the printed address
+npm run dev      # TV screen at http://localhost:8787/tv/, phone page at http://localhost:8787/ (the TV screen shows the code)
 npm test         # all tests, no packages or TV needed
 npm run build    # dist/NvzTV.wgt, also rewrites the generated files
 npx -y node@4 dev/node4-check.js   # the service on the TV's old Node
@@ -27,7 +27,7 @@ Run all of them except `dev` before calling a change finished.
 | `tv/js/player.js`, `subs.js` | Samsung AVPlay, subtitles |
 | `tv/js/weather.js`, `sky.js` | Weather and the background |
 | `tv/js/splash.js`, `cat.js` | Nevzat, the cat |
-| `tv/service/index.js` | Background service: phone page, links, remote, sleep timer |
+| `tv/service/index.js` | Background service: phone page, pairing, links, remote, sleep timer |
 | `phone/index.html` | The phone page |
 | `lang/*.json` | Translations and the words providers use |
 | `dev/mock-tizen.js`, `dev/fakes.js` | A pretend TV and IPTV server for the computer |

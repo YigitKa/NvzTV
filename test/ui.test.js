@@ -220,6 +220,14 @@ test('film adı: kalite parantezli ve tireli de tanınır, adın parçası olan 
   const names = Object.keys(want); f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(names.map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }))))).buffer });
   names.forEach((n, i) => { const o = f({ op: 'one', kind: 'vod', id: 'x:vod:' + (i + 1) }); assert.deepEqual([o.name, o.year, o.q], want[n], n); });
 });
+test('kalite klasör adından: adında kalite yazmayan film 4K klasöründeyse her yerde 4K sayılır', () => {
+  const f = S.engine(); f(S.WORDS); const cats = [{ id: '1', name: '4K Movies' }, { id: '2', name: 'Aksiyon' }, { id: '3', name: '4K & HD karışık' }, { id: '4', name: 'UHD Filmler' }], row = (id, name, category_id) => ({ stream_id: id, name, category_id });
+  f({ op: 'load', kind: 'vod', cats, buf: Uint8Array.from(Buffer.from(JSON.stringify([row(1, 'Uzun Yol (2021)', '2'), row(1, 'Uzun Yol (2021)', '1'), row(2, 'Uzun Yol (2021)', '2'), row(3, 'Gece', '3'), row(4, 'Sabah HD', '1'), row(5, 'Kuş', '4')]))).buffer });
+  const q = id => f({ op: 'one', kind: 'vod', id: 'x:vod:' + id }).q; assert.deepEqual([1, 2, 3, 4, 5].map(q), ['4K', undefined, undefined, 'HD', '4K'], 'filmin kendi adında yazan kalite önce gelir');
+  assert.deepEqual(f({ op: 'quals', kind: 'vod' }), ['4K', 'HD']); assert.deepEqual(f({ op: 'sift', kind: 'vod', cats: ['2'], q: '4K', n: 9 }).items.map(i => i.id), ['x:vod:1'], 'klasörü başka da olsa 4K kopya bulunur');
+  f({ op: 'load', kind: 'live', cats: [{ id: '1', name: '4K Kanallar' }], buf: Uint8Array.from(Buffer.from(JSON.stringify([row(1, 'Kanal', '1')]))).buffer }); assert.equal(f({ op: 'one', kind: 'live', id: 'x:live:1' }).q, undefined, 'kanalda kalite yalnızca adından');
+  const g = S.engine(); g(S.WORDS); g({ op: 'put', kind: 'vod', items: [{ id: 'm:1', name: 'Ada', cat: '4K' }], cats: [{ id: '4K', name: '4K' }] }); assert.equal(g({ op: 'one', kind: 'vod', id: 'm:1' }).q, '4K', 'düz M3U listesinde de');
+});
 test('film rafı: aynı filmin 4K ve HD kopyası ayrı durur, aynı kalitedeki ikizi bir kez görünür', () => {
   const f = S.engine(); f(S.WORDS); const l = ['Uzun Yol 4K (2021)', 'Uzun Yol HD (2021)', 'Uzun Yol HD (2021)'].map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }));
   const r = f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(l))).buffer });

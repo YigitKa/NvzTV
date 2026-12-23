@@ -66,8 +66,11 @@
       series: s => Object.assign({ id: 'x:series:' + s.series_id, sid: s.series_id, logo: s.cover, back: [].concat(s.backdrop_path || [])[0], added: +s.last_modified || 0, rating: +s.rating || 0, genre: list(s.genre, 3), plot: String(s.plot || '').trim().slice(0, 420), director: list(s.director, 2), cast: list(s.cast, 5), trailer: /^[\w-]{11}$/.test(s.youtube_trailer || '') ? s.youtube_trailer : '' }, film(s.title || s.name || '?', s.year || s.releaseDate || s.release_date))
     };
     const clean = i => { i.rating = i.rating > 0 && i.rating <= 10 ? Math.round(i.rating * 10) / 10 : 0; for (const k in i) if (i[k] === '' || i[k] === undefined || i[k] === null || i[k] === 0) delete i[k]; return i; };
+    /* Çoğu sağlayıcı kaliteyi film adına değil klasöre yazıyor ("4K Movies"). İki ayrı kalite yazan klasör bir şey söylemez. */
+    const shelf = name => { const t = new Set(Array.from(String(name || '').matchAll(grade), x => same[x[2].toUpperCase()] || x[2].toUpperCase()).filter(q => q !== 'HEVC')); return t.size === 1 ? Array.from(t)[0] : ''; };
     function put(kind, items, cats) {
-      const shut = new Set(cats.filter(c => adult.test(fold(c.name))).map(c => c.id)), by = {};
+      const shut = new Set(cats.filter(c => adult.test(fold(c.name))).map(c => c.id)), by = {}, q = new Map(kind === 'live' ? [] : cats.map(c => [c.id, shelf(c.name)]).filter(c => c[1]));
+      if (q.size) items.forEach(i => { const c = !i.q && i.cats.find(c => q.has(c)); if (c) i.q = q.get(c); });
       items.forEach((i, n) => { i.at = n; i.shut = i.cats.some(c => shut.has(c)); i.cats.forEach(c => (by[c] = by[c] || []).push(i)); });
       K[kind] = { items, by, sorted: {} }; const say = {}; Object.keys(by).forEach(c => { say[c] = kind === 'live' ? by[c].length : new Set(by[c].map(i => fold(i.name) + '|' + (i.year || '') + '|' + (i.q || ''))).size; }); return { n: items.length, say };
     }

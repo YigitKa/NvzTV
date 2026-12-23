@@ -246,7 +246,7 @@ main .page { will-change: opacity; transition: opacity .22s; } main .page.off { 
 /* ---- Arama, telefon, ayarlar ---- */
 .askbox { position: absolute; left: 9rem; right: 9rem; top: 17rem; height: 10rem; border-radius: 5rem; display: flex; align-items: center; padding: 0 1.2rem 0 3.6rem; gap: 2rem; } .askbox .ic { width: 4.4rem; height: 4.4rem; }
 .ask { flex: 1; border: 0; outline: 0; background: none; font-size: 4rem; height: 7.8rem; border-radius: 3.9rem; padding: 0 2.4rem; } .ask::placeholder { color: rgba(255, 255, 255, .72); } .ask:focus { background: #fff; color: var(--deep); } .ask:focus::placeholder { color: #5c6a96; }
-.search .note { position: absolute; left: 12.6rem; top: 30rem; } .search .rows { top: 31rem; }
+.search .note { position: absolute; left: 12.6rem; right: 9rem; top: 29.5rem; } .search .note.where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; } .search .rows { top: 33.5rem; }
 .pair, .need { display: flex; align-items: center; gap: 5rem; padding: 4rem; } .pair canvas, .need canvas { width: 36rem; height: 36rem; border-radius: 2.4rem; flex: none; image-rendering: pixelated; }
 .pair h1, .need h1 { font-size: 5.6rem; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; margin-bottom: 1.6rem; } .pair p, .need p { color: rgba(255, 255, 255, .92); margin-bottom: 1.4rem; }
 .pair .fine { font-size: 2.4rem; margin: 2rem 0 0; } .can, .steps { list-style: none; margin: 0; padding: 0; } .can li, .steps li { display: flex; align-items: center; gap: 1.8rem; padding: .9rem 0; line-height: 1.25; } .can .ic, .steps .ic { width: 3.6rem; height: 3.6rem; } .steps li > i { display: none; }

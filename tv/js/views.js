@@ -169,8 +169,11 @@
       this.input.oninput = this.input.onchange = this.input.onblur = () => later(this, 't', 450, () => this.typed());
       this.note = el('p', { class: 'note', text: '' }); this.rows = new S.Rows({ gap: 2.6 });
       this.el = el('div', { class: 'page search' }, [el('div', { class: 'askbox glass' }, [S.icon('search'), this.input]), this.note, this.rows.el]); this.hint();
+      /* Odaklanılan sonucun hangi listeden ve hangi kategoriden (yolundan) geldiğini üstte göster. */
+      this.rows.el.addEventListener('focusin', e => { const w = e.target && e.target._where; this.note.className = w ? 'note where' : 'note'; this.note.textContent = w || ''; this.note.hidden = !w; });
+      this.input.addEventListener('focus', () => { if (this.rows.rows.length) { this.note.className = 'note'; this.note.hidden = true; } else this.hint(); });
     }
-    hint() { this.note.textContent = S.t('If your phone is paired, text you type on its Remote page is searched here too.'); this.note.hidden = false; }
+    hint() { this.note.className = 'note'; this.note.textContent = S.t('If your phone is paired, text you type on its Remote page is searched here too.'); this.note.hidden = false; }
     show() { S.sky.set('live'); }
     typed() { if (this.input.value !== this.last) this.find(this.input.value); }
     async find(q) {
@@ -178,11 +181,13 @@
       const tell = () => { if (run !== this.run || this.rows.rows.length) return; this.note.hidden = false; this.note.textContent = bad.length ? S.t('The list could not be loaded. Press OK to try again.') : S.t('No results for “{q}”.', { q }); if (bad.length) this.last = null; };
       let also = []; const get = k => src.find(k, q, 60, also).catch(() => new Promise(r => setTimeout(r, 1500)).then(() => src.find(k, q, 60, also))).catch(e => { console.warn(e); bad.push(k); return []; });
       this.note.hidden = true; this.rows.onEmpty = tell; let live = [];
-      /* Kanalın kategorisini (ör. "Ulusal") kartta göster: aynı adlı iki kanal ancak böyle ayırt edilir. */
-      const groups = src.cats ? src.cats('live').then(cs => { const m = {}; cs.forEach(c => { m[c.id] = c.name; }); return m; }).catch(() => ({})) : Promise.resolve({});
-      const rows = [{ id: 'v' + run, icon: 'vod', title: S.t('Movies'), w: 20, h: 30, cap: 4.4, load: () => get('vod'), card: it => V.poster(it, [it.rating ? '★ ' + S.num(it.rating) : '', it.year].filter(Boolean).join('  ')), pick: it => S.app.open(new V.Film(it)) },
-        { id: 's' + run, icon: 'series', title: S.t('Series'), w: 41, h: 23, load: () => get('series'), card: s => V.wide(s, [s.year, S.genres(s.genre)].filter(Boolean).join(', ')), pick: it => S.app.open(new V.Show(it)) },
-        { id: 'l' + run, icon: 'live', title: S.t('Channels'), w: 27, h: 15, cap: 8, load: () => Promise.all([get('live'), groups]).then(([l, m]) => { l.forEach(c => { c.group = c.cats && m[c.cats[0]]; }); live = l; return l; }), card: c => V.channel(c, c.group), pick: (c, i) => S.app.play(c, live, i) }];
+      /* Her sonuca hangi listeden ve hangi kategoriden (yolundan) geldiğini iliştir; kategori kanal kartında da görünür. */
+      const listName = (S.app.playlist && S.app.playlist.name) || '', maps = {};
+      const cat = k => src.cats ? src.cats(k).then(cs => { const m = {}; cs.forEach(c => { m[c.id] = c.name; }); maps[k] = m; }, () => {}) : Promise.resolve();
+      const mark = (card, it, k) => { const yol = (it.cats || []).map(c => maps[k] && maps[k][c]).filter(Boolean).join(', '); card._where = [listName, yol].filter(Boolean).join('  ›  '); return card; };
+      const rows = [{ id: 'v' + run, icon: 'vod', title: S.t('Movies'), w: 20, h: 30, cap: 4.4, load: () => Promise.all([get('vod'), cat('vod')]).then(([l]) => l), card: it => mark(V.poster(it, [it.rating ? '★ ' + S.num(it.rating) : '', it.year].filter(Boolean).join('  ')), it, 'vod'), pick: it => S.app.open(new V.Film(it)) },
+        { id: 's' + run, icon: 'series', title: S.t('Series'), w: 41, h: 23, load: () => Promise.all([get('series'), cat('series')]).then(([l]) => l), card: s => mark(V.wide(s, [s.year, S.genres(s.genre)].filter(Boolean).join(', ')), s, 'series'), pick: it => S.app.open(new V.Show(it)) },
+        { id: 'l' + run, icon: 'live', title: S.t('Channels'), w: 27, h: 15, cap: 8, load: () => Promise.all([get('live'), cat('live')]).then(([l]) => { l.forEach(c => { c.group = c.cats && maps.live && maps.live[c.cats[0]]; }); live = l; return l; }), card: c => mark(V.channel(c, c.group), c, 'live'), pick: (c, i) => S.app.play(c, live, i) }];
       this.rows.set(rows); await Promise.all(this.rows.rows.map(r => r.busy)); if (run === this.run && !this.rows.rows.length) tell();
       /* Aynı filmin öteki dildeki adı (S.alias) biraz sonra gelir: yeni sonuç getiriyorsa eklenir, kullanıcı sonuçlara inmişse ekran değişmez. */
       also = await S.alias(q); if (run !== this.run || !also.length || this.rows.has() || S.app.page !== this) return;

@@ -13,7 +13,7 @@
     open(item, list, index, opts) {
       S.sure.shut(true);
       S.splash.end(); S.cat.close(true);
-      if (!av()) return S.toast('Bu cihazda video oynatıcı bulunamadı.');
+      if (!av()) return S.toast(S.t('No video player was found on this device.'));
       this.save(); this.halt(); S.steady(item);
       if (!this.auto) { this.touched = Date.now(); this.row = 0; } this.auto = false; this.skipCard = false; this.nudged = 0; // bkz. after.js
       // Elle seçilen altyazı/ses o dizi ya da film için saklanır; kanallarda aynı liste gezilirken korunur.
@@ -26,17 +26,17 @@
       this.origin(item); this.load();
       if (!this.mini) this.entered();
     },
-    /* Yerli yapımda ses etiketi ne derse desin Türkçe sayılır; sonucu saklanır, bir sonraki açılışta hazırdır. */
+    /* Yerli yapımda ses etiketi ne derse desin ülkenin dilinde sayılır; sonucu saklanır, bir sonraki açılışta hazırdır. */
     origin(item) {
       const what = item.show || item, src = S.app.source, known = S.db.get('homemade', {})[what.id]; this.home = !!known; if (!this.wishKey || known !== undefined || !src || !src.local) return;
-      src.local(what).then(v => { const all = S.db.get('homemade', {}), ids = Object.keys(all); if (ids.length > 600) delete all[ids[0]]; all[what.id] = v ? 1 : 0; S.db.set('homemade', all); if (this.item !== item) return; this.home = v; if (v && this.started) this.autoSub(); }).catch(() => {});
+      src.local(what).then(v => { if (v === undefined) return; const all = S.db.get('homemade', {}), ids = Object.keys(all); if (ids.length > 600) delete all[ids[0]]; all[what.id] = v ? 1 : 0; S.db.set('homemade', all); if (this.item !== item) return; this.home = v; if (v && this.started) this.autoSub(); }).catch(() => {});
     },
     keep(part) { if (!this.wishKey) return; const all = S.db.get('choice', {}), old = all[this.wishKey]; delete all[this.wishKey]; const ids = Object.keys(all); if (ids.length > 300) delete all[ids[0]]; all[this.wishKey] = Object.assign({}, old, part); S.db.set('choice', all); },
     get active() { return !!this.item && !this.mini; },
     mount() {
       document.body.classList.add('playing');
       const b = box(); b.hidden = false; b.textContent = ''; b.className = '';
-      this.ui = { subs: S.el('div', { id: 'subs' }), wait: S.el('div', { class: 'wait', text: 'Açılıyor…' }), bar: null, sheet: null, fail: null };
+      this.ui = { subs: S.el('div', { id: 'subs' }), wait: S.el('div', { class: 'wait', text: S.t('Opening…') }), bar: null, sheet: null, fail: null };
       b.appendChild(this.ui.wait); b.appendChild(this.ui.subs); this.styleSubs();
       quiet(() => webapis.appcommon.setScreenSaver(webapis.appcommon.AppCommonScreenSaverState.SCREEN_SAVER_OFF));
       if (this.hold) { this.ui.chans = this.hold; this.hold = null; this.holdChans(); } // kanal paneli açık kalır (chans.js)
@@ -62,7 +62,7 @@
     load() {
       const run = ++this.run, item = this.item, url = item.urls[this.urlAt], host = url.split('/')[2];
       Object.assign(this, { want: {}, filling: false, seeking: false, started: false, failed: false, subs: [], audios: [], sub: '-1', audio: '', pos: 0, dur: 0, paused: false });
-      this.live = item.kind === 'live'; this.waiting('Açılıyor…'); this.text('');
+      this.live = item.kind === 'live'; this.waiting(S.t('Opening…')); this.text('');
       this.off(); this.finding = false;
       if (this.own && this.own.from !== url.split('#')[0]) this.dropOwn();
       if (this.names && this.names.url !== url) this.names = null;
@@ -76,7 +76,7 @@
       try {
         a.open(url);
         a.setListener({
-          onbufferingstart: mine(() => { this.filling = true; this.waiting('Yükleniyor…'); this.guard(run); }),
+          onbufferingstart: mine(() => { this.filling = true; this.waiting(S.t('Loading…')); this.guard(run); }),
           onbufferingprogress: mine(() => {}),
           onbufferingcomplete: mine(() => { this.filling = false; clearTimeout(this.alarm); this.waiting(''); this.applyTracks(); }),
           oncurrentplaytime: mine(ms => this.tick(+ms)),
@@ -134,18 +134,20 @@
         if (typeof x === 'string') x = quiet(() => JSON.parse(x)) || {};
         const m = named[n] || {}, lang = String(x.track_lang || x.language || m.lang || '').trim();
         const known = S.langName(lang) || m.name;
-        return { id: String(t.index), lang, forced: !!m.forced, label: (known || (lang && !/^und/i.test(lang) ? lang : (type === 'TEXT' ? 'Altyazı ' : 'Ses ') + (n + 1))) + (m.forced ? ' (yalnız yabancı konuşmalar)' : '') };
+        return { id: String(t.index), lang, forced: !!m.forced, label: (known || (lang && !/^und/i.test(lang) ? lang : S.t(type === 'TEXT' ? 'Subtitles {n}' : 'Audio {n}', { n: n + 1 }))) + (m.forced ? S.t(' (foreign dialogue only)') : '') };
       }); };
       const dedupe = l => l.map((t, i) => { const same = l.filter(o => o.label === t.label); return same.length > 1 ? Object.assign(t, { shown: t.label + ' ' + (l.slice(0, i + 1).filter(o => o.label === t.label).length) }) : t; }).map(t => ({ id: t.id, lang: t.lang, forced: t.forced, label: t.shown || t.label }));
-      const first = t => (S.sameLang(t.lang, 'tur') ? 0 : S.sameLang(t.lang, 'eng') ? 2 : 4) + (t.forced ? 1 : 0);
-      const sorted = l => l.sort((a, b) => first(a) - first(b) || a.label.localeCompare(b.label, 'tr'));
-      const own = this.own && this.own.tracks.map((t, n) => ({ id: 'm' + n, lang: t.lang, forced: t.forced, label: (S.langName(t.lang) || t.name || t.lang || 'Altyazı ' + (n + 1)) + (/sdh|cc\b|işitme/i.test(t.name) ? ' (işitme engelliler için)' : '') + (t.forced ? ' (yalnız yabancı konuşmalar)' : '') }));
-      this.subs = own && own.length ? dedupe(sorted(own)) : this.isOwn() && (this.own || !this.started) ? [] : dedupe(this.live ? pick('TEXT') : sorted(pick('TEXT'))); this.audios = dedupe(pick('AUDIO'));
+      const first = t => (S.sameLang(t.lang, S.lang) ? 0 : S.sameLang(t.lang, 'en') ? 2 : 4) + (t.forced ? 1 : 0);
+      const sorted = l => l.sort((a, b) => first(a) - first(b) || a.label.localeCompare(b.label, S.lang));
+      const own = this.own && this.own.tracks.map((t, n) => ({ id: 'm' + n, lang: t.lang, forced: t.forced, label: (S.langName(t.lang) || t.name || t.lang || S.t('Subtitles {n}', { n: n + 1 })) + (/sdh|cc\b|işitme|hearing/i.test(t.name) ? S.t(' (for the hard of hearing)') : '') + (t.forced ? S.t(' (foreign dialogue only)') : '') }));
+      this.subs = own && own.length ? dedupe(sorted(own)) : this.isOwn() && (this.own || !this.started) ? [] : dedupe(this.live ? pick('TEXT') : sorted(pick('TEXT'))); this.audios = dedupe(pick('AUDIO')); this.met();
       if (this.audios.length && !this.audio) {
         const cur = (quiet(() => av().getCurrentStreamInfo()) || []).find(t => t.type === 'AUDIO');
         this.audio = String(cur ? cur.index : this.audios[0].id);
       }
     },
+    /* Yayınlarda rastlanan diller Ayarlar'daki altyazı ve ses seçeneklerine eklenir. */
+    met() { const had = S.db.get('langs', []), l = this.subs.concat(this.audios).map(t => S.langCode(t.lang)).filter((c, i, a) => c && !had.includes(c) && a.indexOf(c) === i); if (l.length) S.db.set('langs', had.concat(l).slice(-12)); },
     autoTracks() {
       const audio = this.findTrack(this.audios, this.wishAudio || S.prefs.audioLang);
       if (audio && audio !== this.audio) this.setAudio(audio, true);
@@ -156,7 +158,7 @@
     autoSub() {
       if (this.ext) { this.sub = 'ext'; return; }
       if (this.wishSub === 'off') return;
-      const heard = this.home && this.audios.length < 2 ? 'tur' : (this.audios.find(t => t.id === this.audio) || {}).lang, lang = this.wishSub || S.prefs.subLang;
+      const heard = this.home && this.audios.length < 2 ? S.tongue(S.country) : (this.audios.find(t => t.id === this.audio) || {}).lang, lang = this.wishSub || S.prefs.subLang;
       const id = !this.wishSub && S.sameLang(heard, lang) ? (this.subs.find(t => t.forced && S.sameLang(t.lang, lang)) || {}).id : this.findTrack(this.subs, lang);
       if (id !== undefined && id !== this.sub) this.setSub(id, true); else if (id === undefined && this.sub !== '-1') this.setSub('-1', true);
     },
@@ -182,14 +184,14 @@
     applyTracks() {
       if (!this.started || this.filling || this.seeking) return;
       const w = this.want; this.want = {};
-      Object.keys(w).forEach(t => { try { av().setSelectTrack(t, +w[t]); } catch (e) { if (t === 'TEXT') this.sub = '-1'; S.toast(t === 'TEXT' ? 'Bu altyazı TV’de açılamadı.' : 'Bu ses dili TV’de açılamadı.'); } });
+      Object.keys(w).forEach(t => { try { av().setSelectTrack(t, +w[t]); } catch (e) { if (t === 'TEXT') this.sub = '-1'; S.toast(S.t(t === 'TEXT' ? 'The TV could not open these subtitles.' : 'The TV could not open this audio.')); } });
     },
     external(name, bytes) {
-      if (!this.active) return S.toast('Önce bir film ya da dizi aç.');
+      if (!this.active) return S.toast(S.t('Open a movie or series first.'));
       const cues = S.parseSubs(S.decodeSubs(bytes));
-      if (!cues.length) return S.toast('Altyazı dosyası okunamadı.');
+      if (!cues.length) return S.toast(S.t('The subtitle file could not be read.'));
       this.ext = { name, cues }; this.delay = 0; this.setSub('ext');
-      S.toast('Altyazı açıldı: ' + name);
+      S.toast(S.t('Subtitles on: {name}', { name }));
     },
     embedded(dur, text) {
       if (!/^\d+$/.test(this.sub)) return;
@@ -235,31 +237,31 @@
       if (wasPlaying && !this.live) { this.save(); this.resumeAt = this.pos; }
       // Canlı yayında önce diğer biçimi (m3u8/ts) dene, sonra birkaç kez yeniden bağlan.
       if (!wasPlaying && this.urlAt + 1 < this.item.urls.length) { this.urlAt++; return this.load(); }
-      if (!wasPlaying && code === 'YANIT_YOK') return this.fail('Kanal yanıt vermiyor, biraz sonra yeniden dene.');
+      if (!wasPlaying && code === 'YANIT_YOK') return this.fail(S.t('The channel is not answering. Try again in a moment.'));
       const max = this.live ? 3 : wasPlaying ? 2 : 0, run = this.run, mine = () => run === this.run && this.item;
-      const why = /CONNECTION|URI|NO_SUCH/.test(code) ? 'Sunucuya ulaşılamadı ya da yayın kapalı.' : /NOT_SUPPORTED/.test(code) ? 'TV bu video biçimini desteklemiyor.' : 'Yayın şu an açılamıyor.';
+      const why = /CONNECTION|URI|NO_SUCH/.test(code) ? S.t('The server cannot be reached or the stream is off.') : /NOT_SUPPORTED/.test(code) ? S.t('The TV does not support this video format.') : S.t('The stream cannot be opened right now.');
       const again = () => {
         if (this.retries >= max) return this.fail(why);
-        const n = ++this.retries; this.waiting(wasPlaying ? 'Yayın koptu, yeniden bağlanıyor…' : 'Açılıyor…');
+        const n = ++this.retries; this.waiting(S.t(wasPlaying ? 'The stream dropped, reconnecting…' : 'Opening…'));
         setTimeout(() => { if (mine()) { this.load(); this.retries = n; } }, 1500 * n);
       };
       if (!this.live || (this.retries && this.retries < max) || (wasPlaying && max)) return again();
       /* Sağlayıcı, çalışmayan kanalda hata yerine boş sayfa gönderiyor; TV buna "biçim desteklenmiyor" diyor (2026-12-22, Sinema TV).
          Önceki kanalın bağlantısı henüz kapanmamış olabilir diye iki kez sorulur. */
       this.off(); const url = this.item.urls.find(u => /\.ts$/i.test(u)) || this.item.urls[0], ask = () => S.mutes(url).then(m => { if (!mine()) throw 0; return m; });
-      ask().then(m => (m ? new Promise(ok => setTimeout(ok, 1200)).then(ask) : false)).then(m => (m ? this.fail('Bu kanal şu an yayın göndermiyor.', true) : again()), () => {});
+      ask().then(m => (m ? new Promise(ok => setTimeout(ok, 1200)).then(ask) : false)).then(m => (m ? this.fail(S.t('This channel is not broadcasting right now.'), true) : again()), () => {});
     },
     fail(why, silent) {
-      this.failed = true; this.why = why; this.silent = !!silent; if (this.live) this.mute[this.item.id] = { at: Date.now(), why: silent ? 'Şu an yayın göndermiyor' : 'Açılamadı' }; this.run++; this.off();
+      this.failed = true; this.why = why; this.silent = !!silent; if (this.live) this.mute[this.item.id] = { at: Date.now(), why: S.t(silent ? 'Not broadcasting right now' : 'Could not be opened') }; this.run++; this.off();
       if (this.mini) { if (this.opts.onState) this.opts.onState('fail', why); return; }
       this.hideBar(); this.closeSheet(); this.waiting(''); if (this.ui.chans) { const l = this.ui.chans.list; this.report(); return l.redraw(l.at); }
       if (this.item.kind === 'live') { // kanalda ayrı sayfa açılmaz: kısa bir not, tuşlar her zamanki gibi
         if (this.ui.note) this.ui.note.remove();
-        this.ui.note = S.el('div', { class: 'offair' }, [S.mark(this.item), S.el('div', {}, [S.el('b', { text: this.item.name }), S.el('p', { text: silent ? 'Bu kanal şu an yayın göndermiyor.' : why })])]); box().appendChild(this.ui.note); return this.report();
+        this.ui.note = S.el('div', { class: 'offair' }, [S.mark(this.item), S.el('div', {}, [S.el('b', { text: this.item.name }), S.el('p', { text: silent ? S.t('This channel is not broadcasting right now.') : why })])]); box().appendChild(this.ui.note); return this.report();
       }
       if (this.ui.fail) this.ui.fail.remove();
-      const again = S.btn('go main', [S.icon('refresh'), S.el('span', { text: 'Tekrar dene' })], () => { this.ui.fail.remove(); this.ui.fail = null; this.urlAt = 0; this.retries = 0; this.load(); });
-      this.ui.fail = S.el('div', { class: 'fail' }, [S.el('h1', { text: 'Açılamadı' }), S.el('p', { text: (this.item.title || this.item.name) + ': ' + why }), S.el('div', { class: 'gos' }, [again, S.btn('go', [S.icon('list'), S.el('span', { text: 'Listeye dön' })], () => this.close())])]);
+      const again = S.btn('go main', [S.icon('refresh'), S.el('span', { text: S.t('Try again') })], () => { this.ui.fail.remove(); this.ui.fail = null; this.urlAt = 0; this.retries = 0; this.load(); });
+      this.ui.fail = S.el('div', { class: 'fail' }, [S.el('h1', { text: S.t('Could not be opened') }), S.el('p', { text: (this.item.title || this.item.name) + ': ' + why }), S.el('div', { class: 'gos' }, [again, S.btn('go', [S.icon('list'), S.el('span', { text: S.t('Back to the list') })], () => this.close())])]);
       box().appendChild(this.ui.fail); S.focus(again); this.report();
     },
     zap(step) {
@@ -334,24 +336,24 @@
     refreshBar() {
       const bar = this.ui && this.ui.bar; if (!bar) return;
       const had = bar.contains(document.activeElement) ? Array.from(bar.querySelectorAll('.f')).indexOf(document.activeElement) : -1;
-      const it = this.item, now = this.live && this.guide && this.guide[0], hm = t => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-      const sub = now ? now.title : it.kind === 'ep' && !/^\d+\. bölüm$/.test(it.name) ? it.name : '';
-      const kids = [S.el('div', { class: 'hd' }, [S.el('b', { text: it.title || it.name }), sub ? S.el('span', { text: sub }) : null, now && this.guide[1] ? S.el('small', { text: 'Sonra ' + hm(this.guide[1].start) + '  ' + this.guide[1].title }) : null])];
+      const it = this.item, now = this.live && this.guide && this.guide[0], hm = t => S.hm(t);
+      const sub = now ? now.title : it.kind === 'ep' && !S.plainEp(it) ? it.name : '';
+      const kids = [S.el('div', { class: 'hd' }, [S.el('b', { text: it.title || it.name }), sub ? S.el('span', { text: sub }) : null, now && this.guide[1] ? S.el('small', { text: S.t('Next at {time}', { time: hm(this.guide[1].start) }) + '  ' + this.guide[1].title }) : null])];
       if (!this.live || now) {
-        const line = this.live ? S.el('div', { class: 'line' }, S.el('i')) : S.btn('line', [S.el('i'), S.el('em')], () => this.toggle(), { 'aria-label': 'Zaman çizgisi' });
+        const line = this.live ? S.el('div', { class: 'line' }, S.el('i')) : S.btn('line', [S.el('i'), S.el('em')], () => this.toggle(), { 'aria-label': S.t('Timeline') });
         kids.push(S.el('div', { class: 'tl' }, [this.live ? S.el('span', { class: 't', text: hm(now.start) }) : null, line, S.el('span', { class: 't end', text: this.live ? hm(now.end) : '' })]));
       }
       const act = (icon, label, run, cls) => S.btn('act' + (cls ? ' ' + cls : ''), [S.icon(icon), S.el('span', { class: 'lb', text: label })], run, { 'aria-label': label });
       const many = this.list && this.list.length > 1, ep = it.kind === 'ep', play = [], side = [];
-      if (this.live) { if (it.kind === 'live') play.push(act('list', 'Kanallar', () => this.openChans(), 'main')); if (many) play.push(act('prev', 'Önceki kanal', () => this.zap(-1)), act('next', 'Sonraki kanal', () => this.zap(1))); } else {
-        play.push(act(this.paused ? 'play' : 'pause', this.paused ? 'Devam et' : 'Duraklat', () => this.toggle(), 'main'), act('back10', '10 saniye geri', () => this.seek(-10000)), act('fwd10', '10 saniye ileri', () => this.seek(10000)));
-        play.push(act('restart', 'Baştan başlat', () => { this.seekTo = 0; this.commitSeek(); this.showBar(true); }));
-        if (ep && many && this.index + 1 < this.list.length) play.push(act('next', 'Sonraki bölüm', () => this.zap(1)));
-        if (ep && many) play.push(act('list', 'Bölümler', () => this.openEps()));
+      if (this.live) { if (it.kind === 'live') play.push(act('list', S.t('Channels'), () => this.openChans(), 'main')); if (many) play.push(act('prev', S.t('Previous channel'), () => this.zap(-1)), act('next', S.t('Next channel'), () => this.zap(1))); } else {
+        play.push(act(this.paused ? 'play' : 'pause', S.t(this.paused ? 'Resume' : 'Pause'), () => this.toggle(), 'main'), act('back10', S.t('Back 10 seconds'), () => this.seek(-10000)), act('fwd10', S.t('Forward 10 seconds'), () => this.seek(10000)));
+        play.push(act('restart', S.t('Start from the beginning'), () => { this.seekTo = 0; this.commitSeek(); this.showBar(true); }));
+        if (ep && many && this.index + 1 < this.list.length) play.push(act('next', S.t('Next episode'), () => this.zap(1)));
+        if (ep && many) play.push(act('list', S.t('Episodes'), () => this.openEps()));
       }
-      side.push(act('sub', this.audios.length > 1 ? 'Altyazı ve ses' : 'Altyazı', () => this.openSheet(), this.live && it.kind !== 'live' ? 'main' : ''));
-      if (it.kind === 'live' || it.kind === 'vod') side.push(act(S.lib.isFav(it) ? 'hearted' : 'heart', S.lib.isFav(it) ? 'Favorilerden çıkar' : 'Favorilere ekle', () => { S.lib.toggleFav(it); this.refreshBar(); }));
-      side.push(act('fit', this.full ? 'Orijinal oran' : 'Ekranı doldur', () => { this.full = !this.full; quiet(() => av().setDisplayMethod(this.full ? 'PLAYER_DISPLAY_MODE_FULL_SCREEN' : 'PLAYER_DISPLAY_MODE_LETTER_BOX')); this.refreshBar(); }));
+      side.push(act('sub', S.t(this.audios.length > 1 ? 'Subtitles and audio' : 'Subtitles'), () => this.openSheet(), this.live && it.kind !== 'live' ? 'main' : ''));
+      if (it.kind === 'live' || it.kind === 'vod') side.push(act(S.lib.isFav(it) ? 'hearted' : 'heart', S.t(S.lib.isFav(it) ? 'Remove from favourites' : 'Add to favourites'), () => { S.lib.toggleFav(it); this.refreshBar(); }));
+      side.push(act('fit', S.t(this.full ? 'Original ratio' : 'Fill the screen'), () => { this.full = !this.full; quiet(() => av().setDisplayMethod(this.full ? 'PLAYER_DISPLAY_MODE_FULL_SCREEN' : 'PLAYER_DISPLAY_MODE_LETTER_BOX')); this.refreshBar(); }));
       kids.push(S.el('div', { class: 'acts' }, [S.el('div', { class: 'gr' }, play), S.el('div', { class: 'gr' }, side)]));
       bar.textContent = ''; kids.forEach(k => bar.appendChild(k));
       const all = bar.querySelectorAll('.f'); if (had >= 0) S.focus(all[Math.min(had, all.length - 1)]);
@@ -379,23 +381,23 @@
       const was = Array.from(sh.querySelectorAll('.f')).indexOf(document.activeElement);
       sh.textContent = '';
       const col = (t, cls, kids) => { const c = S.el('div', { class: 'col ' + cls }, [S.el('h2', { text: t }), S.el('div', { class: 'opts' }, kids)]); sh.appendChild(c); return c; };
-      const opt = (label, on, run, icon) => S.btn('row' + (on ? ' on' : ''), [S.icon(icon || 'check', on || icon ? '' : 'dimmed'), S.el('span', { class: 'rt', text: label })], run, on ? { 'data-on': '1', 'aria-label': label + ', seçili' } : {});
+      const opt = (label, on, run, icon) => S.btn('row' + (on ? ' on' : ''), [S.icon(icon || 'check', on || icon ? '' : 'dimmed'), S.el('span', { class: 'rt', text: label })], run, on ? { 'data-on': '1', 'aria-label': S.t('{name}, selected', { name: label }) } : {});
       const step = (icon, label, val, dec, inc) => { const r = S.btn('row', [S.icon(icon), S.el('span', { class: 'rt', text: label }), S.el('span', { class: 'val' }, [S.icon('left'), S.el('span', { text: val }), S.icon('right')])], inc); r.left = dec; r.right = inc; return r; };
       const go = part => () => { sh.view = part; this.redrawSheet(true); };
       if (sh.view === 'style') {
         const cyc = (k, n, d) => () => { S.setPref(k, Math.max(0, Math.min(n - 1, S.prefs[k] + d))); this.styleSubs(); this.redrawSheet(); };
         const free = this.sub === 'ext' || this.sub[0] === 'm', min = free ? -60000 : 0, shift = d => () => { this.delay = Math.max(min, Math.min(60000, this.delay + d)); this.redrawSheet(); };
-        col('Yazı ayarı', 'c-style', [
-          step('size', 'Boyut', ['Küçük', 'Orta', 'Büyük', 'Çok büyük'][S.prefs.subSize], cyc('subSize', 4, -1), cyc('subSize', 4, 1)),
-          step('place', 'Yer', ['En altta', 'Altta', 'Yukarıda'][S.prefs.subPos], cyc('subPos', 3, -1), cyc('subPos', 3, 1)),
-          step('delay', 'Gecikme', (this.delay / 1000).toLocaleString('tr-TR', { minimumFractionDigits: 1 }) + ' sn', shift(-500), shift(500)),
-          free ? null : S.el('p', { text: 'Yazı hiç çıkmıyorsa TV’nin Ayarlar > Genel > Erişilebilirlik bölümünden altyazıyı aç.' })]);
+        col(S.t('Text settings'), 'c-style', [
+          step('size', S.t('Size'), S.t(['Small', 'Medium', 'Large', 'Extra large'][S.prefs.subSize]), cyc('subSize', 4, -1), cyc('subSize', 4, 1)),
+          step('place', S.t('Position'), S.t(['At the bottom', 'Low', 'Higher'][S.prefs.subPos]), cyc('subPos', 3, -1), cyc('subPos', 3, 1)),
+          step('delay', S.t('Delay'), S.t('{n} s', { n: S.num(this.delay / 1000, 1) }), shift(-500), shift(500)),
+          free ? null : S.el('p', { text: S.t('If no text appears, turn subtitles on in the TV’s Settings > General > Accessibility.') })]);
       } else {
         const list = this.subList();
-        if (this.audios.length > 1) col('Ses', 'c-audio', this.audios.map(t => opt(t.label, t.id === this.audio, () => this.setAudio(t.id))));
-        col('Altyazı', 'c-sub', [opt('Kapalı', this.sub === '-1', () => this.setSub('-1'))].concat(list.map(t => opt(t.label, t.id === this.sub, () => this.setSub(t.id))),
-          this.sub !== '-1' ? opt('Yazı ayarı', false, go('style'), 'size') : null,
-          list.length ? null : S.el('p', { text: this.finding ? 'Altyazılar okunuyor…' : this.live ? 'Bu kanal seçilebilir altyazı göndermiyor. Ekranda yazı görüyorsan görüntünün parçasıdır.' : 'Bu videoda altyazı yok. Telefondaki Kumanda sayfasından .srt dosyası gönderebilirsin.' })));
+        if (this.audios.length > 1) col(S.t('Audio'), 'c-audio', this.audios.map(t => opt(t.label, t.id === this.audio, () => this.setAudio(t.id))));
+        col(S.t('Subtitles'), 'c-sub', [opt(S.t('Off'), this.sub === '-1', () => this.setSub('-1'))].concat(list.map(t => opt(t.label, t.id === this.sub, () => this.setSub(t.id))),
+          this.sub !== '-1' ? opt(S.t('Text settings'), false, go('style'), 'size') : null,
+          list.length ? null : S.el('p', { text: S.t(this.finding ? 'Reading the subtitles…' : this.live ? 'This channel has no selectable subtitles. Any text you see is part of the picture.' : 'This video has no subtitles. You can send an .srt file from the Remote page on your phone.') })));
       }
       const all = sh.querySelectorAll('.f'); S.focus(first ? this.sheetPick(sh.view === 'audio' ? '.c-audio' : '.col:last-child') : all[Math.max(0, Math.min(was, all.length - 1))]);
       this.sheetScroll();

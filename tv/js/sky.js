@@ -1,5 +1,5 @@
 'use strict';
-/* Arka plan: ekran kartında hesaplanan gerçekçi gökyüzü (saate ve Ankara'daki havaya göre).
+/* Arka plan: ekran kartında hesaplanan gerçekçi gökyüzü (saate ve seçilen yerin havasına göre).
    Bir kez çizilir, sonra yalnızca kaydırılır; TV'yi yormaz. Üstüne içerik görselleri gelir; Canlı TV'de video için pencere açar. */
 (function () {
   const FRAG = `

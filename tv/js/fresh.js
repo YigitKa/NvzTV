@@ -23,7 +23,7 @@
     },
     of(id) { const r = this.all[id]; return r && r.eps && r.eps.length && Date.now() - r.since < this.KEEP ? r.eps : []; },
     row() { const f = this.followed(); return Object.keys(this.all).filter(id => f.has(id) && !S.lib.shows[id] && this.of(id).length).map(id => this.all[id]).sort((a, b) => b.since - a.since); },
-    says(r) { const e = r.eps, n = e.length - 1; return S.views.epName(e[0]) + (n ? ' ve ' + n + ' bölüm daha' : ''); },
+    says(r) { const e = r.eps, n = e.length - 1; const what = S.views.epName(e[0]); return n ? S.n(n, '{what} and {n} more episode', '{what} and {n} more episodes', { what }) : what; },
     async check(now) {
       const src = S.app.source; if (!src || !src.renew || this.busy) return; this.busy = true; const news = [];
       try {
@@ -38,7 +38,7 @@
         }
       } finally { this.busy = false; }
       if (!news.length) return; S.app.changed();
-      if (!S.player.item) S.toast(news.length > 1 ? news.length + ' diziye yeni bölüm eklendi.' : 'Yeni bölüm: ' + news[0].show.name + ', ' + this.says(news[0]), 9000);
+      if (!S.player.item) S.toast(news.length > 1 ? S.t('{n} series have new episodes.', { n: news.length }) : S.t('New episode: {show}, {what}', { show: news[0].show.name, what: this.says(news[0]) }), 9000);
     },
     /* Bitirilmiş dizide yeni bölüm hemen oynar, yalnızca favori olanda dizinin sayfası açılır. */
     async pick(r) {

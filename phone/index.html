@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="TV">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
-<title>TV’ye gönder</title>
+<title>[[Send to TV]]</title>
 <style>
   :root { --ust:#0c1650; --orta:#2f3f9c; --alt:#1a2060; --koyu:#10204a; --sir:#fff; --duman:rgba(255,255,255,.82); --altin:#ffd773; --hata:#ffb39c;
     --cam:linear-gradient(155deg,rgba(255,255,255,.24),rgba(255,255,255,.07) 50%,rgba(255,255,255,.13)); --kenar:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1.5px 0 rgba(255,255,255,.35); }
@@ -39,6 +39,7 @@
   textarea { min-height:104px; resize:none; }
   ::placeholder { color:rgba(255,255,255,.72); }
   #durum { position:sticky; bottom:0; margin:14px 2px 0; min-height:24px; color:var(--altin); font-weight:600; }
+  #durum:not(:empty) { padding:12px 18px; border-radius:20px; background:#10184a; }
   #durum.hata { color:var(--hata); }
   nav { display:flex; margin:0 14px calc(12px + env(safe-area-inset-bottom)); padding:6px; gap:4px; border-radius:32px; background:var(--cam),rgba(9,14,54,.42); box-shadow:var(--kenar),0 12px 34px rgba(6,10,40,.3); }
   nav button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; font-size:14px; min-height:56px; } nav .ic { margin:0; width:24px; height:24px; }
@@ -46,8 +47,9 @@
   nav button[aria-selected=true] { background:#fff; color:var(--koyu); font-weight:650; }
   ul { list-style:none; margin:0; padding:4px 18px; border-radius:24px; background:var(--cam),rgba(9,14,54,.24); box-shadow:var(--kenar); }
   li + li { border-top:1px solid rgba(255,255,255,.18); }
-  #son button { width:100%; background:none; box-shadow:none; text-align:left; padding:12px 0; border-radius:0; overflow-wrap:anywhere; }
-  #son small { color:var(--duman); display:block; }
+  #b-iptv + #b-hava,#b-hava + #b-iptv { margin-top:52px; } #yer-soz { margin-top:16px; } #yer-soz:empty { display:none; } #yerler { margin-top:16px; }
+  #son button,#yerler button { width:100%; background:none; box-shadow:none; text-align:left; padding:12px 0; border-radius:0; overflow-wrap:anywhere; }
+  #son small,#yerler small { color:var(--duman); display:block; }
   ol { margin:0; padding-left:24px; color:var(--duman); }
   ol li { padding:7px 0; border:0 !important; }
   ol b { color:var(--sir); }
@@ -86,39 +88,39 @@
 <script>(function (h) { document.documentElement.className = h > 6 && h < 17 ? 'gunduz' : h > 5 && h < 20 ? 'aksam' : ''; })(new Date().getHours());</script>
 <main>
   <section id="s-esles" hidden>
-    <h1>Bu telefonu TV ile eşleştir</h1>
-    <p>TV’de NvzTV’yi aç, üst menüde Telefon’a gel ve ekrandaki karekodu telefonun kamerasıyla okut.</p>
+    <h1>[[Pair this phone with the TV]]</h1>
+    <p>[[Open NvzTV on the TV, go to Phone in the top menu and scan the QR code with your phone camera.]]</p>
   </section>
 
   <section id="s-gonder" hidden>
-    <h1>TV’ye ne gönderelim?</h1>
+    <h1>[[What shall we send to the TV?]]</h1>
     <form id="f-gonder">
-      <label for="link">Link ya da aranacak bir şey
-        <textarea id="link" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Linki buraya yapıştır"></textarea>
+      <label for="link">[[A link or something to search for]]
+        <textarea id="link" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="[[Paste the link here]]"></textarea>
       </label>
-      <button class="ana" type="submit">{{send}}TV’de aç</button>
+      <button class="ana" type="submit">{{send}}[[Open on the TV]]</button>
     </form>
 
-    <div id="son-kutu" hidden><h2>{{clock}}Son gönderilenler</h2><ul id="son"></ul></div>
+    <div id="son-kutu" hidden><h2>{{clock}}[[Recently sent]]</h2><ul id="son"></ul></div>
 
     <details id="ios" hidden>
-      <summary>Paylaş menüsüne “TV’ye Gönder” ekle</summary>
+      <summary>[[Add “Send to TV” to the share menu]]</summary>
       <ol>
-        <li><b>Kestirmeler</b> uygulamasını aç, <b>+</b> ile yeni kestirme oluştur ve adını <b>TV’ye Gönder</b> yap.</li>
-        <li><b>URL İçeriğini Al</b> eylemini ekle. URL kısmına şunu yapıştır:<code id="adres"></code></li>
-        <li>Adresin tam sonuna, boşluk bırakmadan <b>Kestirme Girdisi</b> değişkenini ekle.</li>
-        <li>Alttaki <b>ⓘ</b> simgesine dokun, <b>Paylaşma Sayfasında Göster</b>’i aç.</li>
+        <li>[[Open the <b>Shortcuts</b> app, create a new shortcut with <b>+</b> and name it <b>Send to TV</b>.]]</li>
+        <li>[[Add the <b>Get Contents of URL</b> action. Paste this into the URL field:]]<code id="adres"></code></li>
+        <li>[[At the very end of the address, without a space, add the <b>Shortcut Input</b> variable.]]</li>
+        <li>[[Tap the <b>ⓘ</b> icon at the bottom and turn on <b>Show in Share Sheet</b>.]]</li>
       </ol>
-      <p style="margin-top:10px">Artık herhangi bir uygulamada Paylaş’a, sonra TV’ye Gönder’e dokunman yeterli.</p>
+      <p style="margin-top:10px">[[From now on, tap Share and then Send to TV in any app.]]</p>
     </details>
   </section>
 
   <section id="s-izle" hidden>
-    <form class="ara" id="f-ara" role="search">{{search}}<input id="ara" type="search" aria-label="Film ya da dizi ara" placeholder="Film ya da dizi ara" autocomplete="off" autocorrect="off" enterkeyhint="search"></form>
-    <div id="izle-yok" hidden><p id="izle-soz" style="margin-top:22px"></p><button class="ana" id="izle-ac" type="button">{{live}}TV’de NvzTV’yi aç</button></div>
+    <form class="ara" id="f-ara" role="search">{{search}}<input id="ara" type="search" aria-label="[[Search movies and series]]" placeholder="[[Search movies and series]]" autocomplete="off" autocorrect="off" enterkeyhint="search"></form>
+    <div id="izle-yok" hidden><p id="izle-soz" style="margin-top:22px"></p><button class="ana" id="izle-ac" type="button">{{live}}[[Open NvzTV on the TV]]</button></div>
     <div id="raf" hidden>
       <div id="surer"></div>
-      <div class="ikili"><button type="button" data-tur="vod">{{vod}}Filmler</button><button type="button" data-tur="series">{{series}}Diziler</button></div>
+      <div class="ikili"><button type="button" data-tur="vod">{{vod}}[[Movies]]</button><button type="button" data-tur="series">{{series}}[[Series]]</button></div>
       <div class="serit klasor" id="klasor"></div>
     </div>
     <div class="afis" id="afis"></div>
@@ -128,50 +130,61 @@
   <section id="s-kumanda" hidden>
     <div id="calan" hidden>
       <strong id="calan-ad"></strong>
-      <label for="altyazi">{{sub}}Altyazı <select id="altyazi"></select></label>
-      <label for="ses">{{audio}}Ses <select id="ses"></select></label>
-      <button type="button" id="dosya-ac">{{sub}}Telefondan altyazı dosyası gönder</button>
+      <label for="altyazi">{{sub}}[[Subtitles]] <select id="altyazi"></select></label>
+      <label for="ses">{{audio}}[[Audio]] <select id="ses"></select></label>
+      <button type="button" id="dosya-ac">{{sub}}[[Send a subtitle file from the phone]]</button>
       <input id="dosya" type="file" hidden>
     </div>
-    <div id="pad">Tarayıcıda fareyi hareket ettirmek için parmağını kaydır, tıklamak için dokun</div>
+    <div id="pad">[[In the browser, slide your finger to move the mouse and tap to click]]</div>
     <form class="yaz" id="f-yaz">
-      <input id="yazi" aria-label="TV’ye yazılacak metin" placeholder="TV’ye buradan yaz" autocapitalize="off" autocomplete="off" enterkeyhint="send">
-      <button type="submit">{{keyboard}}Yaz</button>
+      <input id="yazi" aria-label="[[Text to type on the TV]]" placeholder="[[Type on the TV from here]]" autocapitalize="off" autocomplete="off" enterkeyhint="send">
+      <button type="submit">{{keyboard}}[[Type]]</button>
     </form>
     <div class="yon">
-      <button data-key="back" aria-label="Geri">{{back}}</button><button data-key="up" aria-label="Yukarı">{{up}}</button><button data-key="home" aria-label="Ana ekran">{{home}}</button>
-      <button data-key="left" aria-label="Sol">{{left}}</button><button data-key="ok" class="ok">Tamam</button><button data-key="right" aria-label="Sağ">{{right}}</button>
-      <button data-key="voldown" aria-label="Sesi kıs">{{audio}}−</button><button data-key="down" aria-label="Aşağı">{{down}}</button><button data-key="volup" aria-label="Sesi aç">{{audio}}+</button>
+      <button data-key="back" aria-label="[[Back]]">{{back}}</button><button data-key="up" aria-label="[[Up]]">{{up}}</button><button data-key="home" aria-label="[[Home screen]]">{{home}}</button>
+      <button data-key="left" aria-label="[[Left]]">{{left}}</button><button data-key="ok" class="ok">[[OK]]</button><button data-key="right" aria-label="[[Right]]">{{right}}</button>
+      <button data-key="voldown" aria-label="[[Volume down]]">{{audio}}−</button><button data-key="down" aria-label="[[Down]]">{{down}}</button><button data-key="volup" aria-label="[[Volume up]]">{{audio}}+</button>
     </div>
   </section>
 
   <section id="s-iptv" hidden>
-    <h1>IPTV bilgilerini gir</h1>
+    <div id="b-iptv">
+    <h1>[[Enter your IPTV details]]</h1>
     <p id="var" hidden></p>
     <form id="f-xt">
-      <label for="xs">{{globe}}Sunucu <input id="xs" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="http://sunucu:port"></label>
-      <label for="xu">{{user}}Kullanıcı adı <input id="xu" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
-      <label for="xp">{{lock}}Şifre <input id="xp" type="password" autocomplete="off"></label>
-      <button class="ana" type="submit">{{plus}}Hesabı TV’ye ekle</button>
+      <label for="xs">{{globe}}[[Server]] <input id="xs" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="[[http://server:port]]"></label>
+      <label for="xu">{{user}}[[Username]] <input id="xu" autocapitalize="off" autocorrect="off" autocomplete="off"></label>
+      <label for="xp">{{lock}}[[Password]] <input id="xp" type="password" autocomplete="off"></label>
+      <button class="ana" type="submit">{{plus}}[[Add the account to the TV]]</button>
     </form>
-    <h2>{{link}}Ya da M3U adresi yapıştır</h2>
+    <h2>{{link}}[[Or paste an M3U link]]</h2>
     <form id="f-m3u">
-      <label for="m3u">M3U adresi <input id="m3u" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="http://…"></label>
-      <button class="ana" type="submit">{{plus}}Adresi TV’ye ekle</button>
+      <label for="m3u">[[M3U link]] <input id="m3u" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="http://…"></label>
+      <button class="ana" type="submit">{{plus}}[[Add the link to the TV]]</button>
     </form>
+    </div>
+    <div id="b-hava">
+    <h1>[[Where should the weather be for?]]</h1>
+    <p id="yer-var"></p>
+    <form class="ara" id="f-yer" role="search">{{search}}<input id="yer" type="search" aria-label="[[Search for a city or district]]" placeholder="[[Search for a city or district]]" autocomplete="off" autocorrect="off" enterkeyhint="search"></form>
+    <p id="yer-soz" role="status"></p>
+    <ul id="yerler" hidden></ul>
+    </div>
   </section>
 
   <p id="durum" role="status" aria-live="polite"></p>
 </main>
 <nav id="nav" role="tablist" hidden>
-  <button role="tab" data-tab="gonder">{{send}}Gönder</button>
-  <button role="tab" data-tab="izle">{{vod}}İzle</button>
-  <button role="tab" data-tab="kumanda">{{remote}}Kumanda</button>
-  <button role="tab" data-tab="iptv">{{live}}IPTV</button>
+  <button role="tab" data-tab="gonder">{{send}}[[Send]]</button>
+  <button role="tab" data-tab="izle">{{vod}}[[Watch]]</button>
+  <button role="tab" data-tab="kumanda">{{remote}}[[Remote]]</button>
+  <button role="tab" data-tab="iptv">{{setup}}[[Settings]]</button>
 </nav>
-<div id="kart" role="dialog" aria-modal="true" aria-label="Film ya da dizi" hidden><button type="button" id="kapat" aria-label="Kapat">{{back}}</button><div><div id="kart-ic"></div><p id="kart-durum" role="status" aria-live="polite"></p></div></div>
+<div id="kart" role="dialog" aria-modal="true" aria-label="[[Movie or series]]" hidden><button type="button" id="kapat" aria-label="[[Close]]">{{back}}</button><div><div id="kart-ic"></div><p id="kart-durum" role="status" aria-live="polite"></p></div></div>
 <script>
 (function () {
+  const DIL = '{{lang}}', YEREL = '{{locale}}', SOZ = {{texts}}; // build.js doldurur
+  const T = (s, v) => (SOZ[s] || s.replace(/\|\w+$/, '')).replace(/\{(\w+)\}/g, (m, k) => (v && v[k] !== undefined ? v[k] : m));
   const $ = id => document.getElementById(id), SIMGE = { play: '{{play}}' };
   let k = new URLSearchParams(location.search).get('k');
   try { if (k) localStorage.k = k; else k = localStorage.k; } catch (e) {}
@@ -189,7 +202,7 @@
       const r = await (await fetch(path + sep + 'k=' + encodeURIComponent(k || ''), opts)).json();
       if (r.code === 'key') pair();
       return r;
-    } catch (e) { return { ok: false, message: 'TV’ye ulaşılamıyor. TV açık mı, telefon aynı Wi-Fi’da mı?' }; }
+    } catch (e) { return { ok: false, message: T('The TV cannot be reached. Is it on, and is the phone on the same Wi-Fi?') }; }
   }
   function pair() { $('nav').hidden = true; for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 's-esles'; clearInterval(stateTimer); }
   function show(t) {
@@ -200,8 +213,8 @@
   }
 
   async function send(text) {
-    if (!text.trim()) return say('Önce bir link yapıştır.', true);
-    say('Gönderiliyor…');
+    if (!text.trim()) return say(T('Paste a link first.'), true);
+    say(T('Sending…'));
     const r = await call('/send', { u: text });
     say(r.message, !r.ok);
     if (r.ok) { $('link').value = ''; refresh(); }
@@ -228,27 +241,28 @@
       const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small');
       let ad = l.url.replace(/^https?:\/\/(www\.)?/, ''); try { ad = decodeURI(ad); } catch (e) { /* olduğu gibi */ }
       b.textContent = l.title || ad.slice(0, 90);
-      s.textContent = new Date(l.at).toLocaleString('tr-TR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+      s.textContent = new Date(l.at).toLocaleString(YEREL, { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
       b.appendChild(s); b.onclick = () => send(l.kind === 'search' ? l.title : l.url); li.appendChild(b); $('son').appendChild(li);
     }
     const p = r.playing;
     $('calan').hidden = !p;
     if (p) {
       $('calan-ad').textContent = p.title;
-      if (document.activeElement !== $('altyazi')) option($('altyazi'), p.subs || [], p.sub, 'Kapalı');
+      if (document.activeElement !== $('altyazi')) option($('altyazi'), p.subs || [], p.sub, T('Off'));
       if (document.activeElement !== $('ses')) option($('ses'), p.audios || [], p.audio);
       $('ses').parentNode.hidden = (p.audios || []).length < 2;
     }
     $('var').hidden = !r.playlist;
-    $('var').textContent = r.playlist ? 'Şu an TV’de ' + r.playlist + ' listesi var. Yenisini eklersen onun yerine geçer.' : '';
+    $('var').textContent = r.playlist ? T('The TV has the list {name}. A new one replaces it.', { name: r.playlist }) : '';
+    ulke = r.cc || ''; $('yer-var').textContent = r.place ? T('The TV shows {place}.', { place: r.place }) : '';
   }
   $('altyazi').onchange = async e => { const r = await call('/api/cmd', { cmd: 'sub', id: e.target.value }); if (!r.ok) say(r.message, true); e.target.blur(); };
   $('ses').onchange = async e => { const r = await call('/api/cmd', { cmd: 'audio', id: e.target.value }); if (!r.ok) say(r.message, true); e.target.blur(); };
   $('dosya-ac').onclick = () => $('dosya').click();
   $('dosya').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    if (!/\.(srt|vtt)$/i.test(f.name)) return say('Yalnızca .srt ve .vtt dosyaları açılabiliyor.', true);
-    say('Altyazı gönderiliyor…');
+    if (!/\.(srt|vtt)$/i.test(f.name)) return say(T('Only .srt and .vtt files can be opened.'), true);
+    say(T('Sending the subtitles…'));
     const r = await call('/api/subtitle?name=' + encodeURIComponent(f.name), f, true);
     say(r.message, !r.ok); e.target.value = '';
   };
@@ -257,7 +271,7 @@
   $('f-yaz').onsubmit = async e => {
     e.preventDefault();
     const r = await call('/api/text', { text: $('yazi').value, enter: true });
-    if (r.ok) { $('yazi').value = ''; say('Yazıldı.'); } else say(r.message, true);
+    if (r.ok) { $('yazi').value = ''; say(T('Typed.')); } else say(r.message, true);
   };
 
   // Dokunmatik yüzey: hareketleri biriktirip saniyede ~20 kez yolla.
@@ -273,9 +287,29 @@
     if (!r.ok) say(r.message, true);
   }, 50);
 
-  async function addList(body, form) { say('Ekleniyor…'); const r = await call('/api/playlist', body); say(r.message, !r.ok); if (r.ok) { form.reset(); refresh(); } }
+  async function addList(body, form) { say(T('Adding…')); const r = await call('/api/playlist', body); say(r.message, !r.ok); if (r.ok) { form.reset(); refresh(); } }
   $('f-m3u').onsubmit = e => { e.preventDefault(); addList({ url: $('m3u').value }, e.target); };
   $('f-xt').onsubmit = e => { e.preventDefault(); addList({ server: $('xs').value, user: $('xu').value, pass: $('xp').value }, e.target); };
+
+  /* ---- Hava durumunun yeri: arama telefondan Open-Meteo'ya gider, TV'ye yalnızca seçilen yerin adı ve koordinatı yollanır. ---- */
+  let ulke = ''; const duz = s => String(s || '').toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, ''), kisa = s => String(s || '').replace(/ (İlçesi|İli)$/, '');
+  const yerSor = q => fetch('https://geocoding-api.open-meteo.com/v1/search?count=100&language=' + DIL + '&format=json&name=' + encodeURIComponent(q)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => (j.results || []).filter(x => /^PPL/.test(x.feature_code)));
+  /* Aynı adda onlarca köy var: önce adı tutan il ve ilçe merkezleri (yarım yazılmışsa büyük şehirler), sonra kalabalık olanlar. "Kadıköy İstanbul" gibi yazılırsa ilk sözcük aranır, kalanı süzer. */
+  async function yerBul(q) {
+    const s = q.split(/[\s,]+/).filter(Boolean); let l = await yerSor(q), ad = duz(q);
+    if (!l.length && s.length > 1) { ad = duz(s[0]); const k = s.slice(1).map(duz); l = (await yerSor(s[0])).filter(x => { const t = duz([x.name, x.admin2, x.admin1, x.country].join(' ')); return k.every(w => t.includes(w)); }); }
+    const puan = x => (duz(x.name) === ad ? 4 : 0) + (/^PPL(C|A2?)$/.test(x.feature_code) || duz(kisa(x.admin2)) === duz(x.name) ? 2 : 0) + (x.population > 2e5 && duz(x.name).startsWith(ad) ? 3 : 0), var_ = {};
+    return l.map(x => [puan(x), x.population || 0, x]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).map(a => a[2])
+      .map(x => ({ name: x.name, lat: x.latitude, lon: x.longitude, cc: x.country_code || '', alt: [kisa(x.admin2), kisa(x.admin1), x.country_code === ulke ? '' : x.country].filter((y, i, a) => y && duz(y) !== duz(x.name) && !a.slice(i + 1).some(z => duz(z) === duz(y))).join(', ') }))
+      .filter(x => { const i = x.name + '|' + x.alt; return var_[i] ? false : (var_[i] = true); }).slice(0, 8);
+  }
+  let yerT, yerRun = 0; async function yerAra() {
+    clearTimeout(yerT); const q = $('yer').value.trim(), run = ++yerRun, u = $('yerler'), soz = t => { $('yer-soz').textContent = t; }; if (q.length < 2) { u.hidden = true; return soz(''); }
+    let l; try { l = await yerBul(q); } catch (e) { if (run === yerRun) { u.hidden = true; soz(T('The search failed. Is your phone online?')); } return; } if (run !== yerRun) return;
+    u.textContent = ''; u.hidden = !l.length; soz(l.length ? '' : T('“{q}” was not found. Try only the name of the city or district.', { q }));
+    for (const x of l) { const li = yap('li'), b = yap('button', '', x.name); b.type = 'button'; if (x.alt) b.appendChild(yap('small', '', x.alt)); b.onclick = async () => { say(T('Sending to the TV…')); const r = await call('/api/place', { name: x.name, lat: x.lat, lon: x.lon, cc: x.cc }); say(r.message, !r.ok); if (r.ok) { $('yer').value = ''; u.hidden = true; refresh(); } }; li.appendChild(b); u.appendChild(li); }
+  }
+  $('yer').oninput = () => { clearTimeout(yerT); yerT = setTimeout(yerAra, 350); }; $('f-yer').onsubmit = e => { e.preventDefault(); $('yer').blur(); yerAra(); };
 
   /* ---- İzle: TV'deki film ve dizi listesi. Liste TV'de durur, buraya parça parça gelir; dokununca TV'de başlar. ---- */
   const yap = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -284,12 +318,12 @@
   function kare(x) {
     const k = yap('span', 'kare');
     if (x.pic) { const i = yap('img'); i.loading = 'lazy'; i.decoding = 'async'; i.alt = ''; i.onerror = () => i.remove(); i.src = x.pic; k.appendChild(i); }
-    if (x.p) { const c = yap('i'); c.style.setProperty('--p', x.p + '%'); k.appendChild(c); } if (x.nu) k.appendChild(yap('em', '', 'Yeni')); return k;
+    if (x.p) { const c = yap('i'); c.style.setProperty('--p', x.p + '%'); k.appendChild(c); } if (x.nu) k.appendChild(yap('em', '', T('New|badge'))); return k;
   }
   function kutu(x, cls) { const b = yap('button', cls); b.type = 'button'; b.appendChild(kare(x)); b.appendChild(yap('span', 'ad', x.name)); if (x.sub) b.appendChild(yap('small', '', x.sub)); b.onclick = () => kartAc(x); return b; }
-  function yok(r) { $('raf').hidden = true; $('afis').textContent = ''; $('afis-son').textContent = ''; $('izle-yok').hidden = false; $('izle-soz').textContent = r.code === 'closed' ? 'Film ve dizi listesi TV’deki NvzTV’den geliyor, o da şu an kapalı.' : r.message; $('izle-ac').hidden = r.code !== 'closed'; }
+  function yok(r) { $('raf').hidden = true; $('afis').textContent = ''; $('afis-son').textContent = ''; $('izle-yok').hidden = false; $('izle-soz').textContent = r.code === 'closed' ? T('Movies and series come from NvzTV on the TV, which is closed right now.') : r.message; $('izle-ac').hidden = r.code !== 'closed'; }
   async function izleAc(yeniden) {
-    if (izle.liste && !yeniden) return surer(); const run = ++izle.run; if (!izle.liste) $('afis-son').textContent = 'Liste TV’den alınıyor…';
+    if (izle.liste && !yeniden) return surer(); const run = ++izle.run; if (!izle.liste) $('afis-son').textContent = T('Getting the list from the TV…');
     const r = await tv('start'); if (run !== izle.run) return; if (!r.ok) return r.code === 'key' ? 0 : yok(r);
     izle.liste = r; $('izle-yok').hidden = true; $('raf').hidden = !!izle.ara; seritler(r); klasorler(); sayfa(true);
   }
@@ -297,7 +331,7 @@
   async function surer() { const r = await tv('start'); if (r.ok) { izle.liste = r; seritler(r); } else if (r.code === 'closed') { izle.liste = null; yok(r); } }
   function seritler(r) {
     const s = $('surer'); s.textContent = '';
-    for (const [ad, l, nu] of [['Yeni bölümler', r.fresh, true], ['İzlemeye devam et', r.go]]) { if (!l || !l.length) continue; s.appendChild(yap('h2', '', ad)); const d = yap('div', 'serit'); l.forEach(x => d.appendChild(kutu(nu ? Object.assign({ nu }, x) : x, 'genis'))); s.appendChild(d); }
+    for (const [ad, l, nu] of [[T('New episodes'), r.fresh, true], [T('Continue watching'), r.go]]) { if (!l || !l.length) continue; s.appendChild(yap('h2', '', ad)); const d = yap('div', 'serit'); l.forEach(x => d.appendChild(kutu(nu ? Object.assign({ nu }, x) : x, 'genis'))); s.appendChild(d); }
   }
   function klasorler() {
     const l = izle.liste[izle.tur] || [], k = $('klasor'); if (!l.some(c => c.id === izle.klasor[izle.tur])) izle.klasor[izle.tur] = l.length ? l[0].id : null; k.textContent = '';
@@ -305,8 +339,8 @@
     for (const c of l) { const b = yap('button', '', c.name), on = c.id === izle.klasor[izle.tur]; b.type = 'button'; b.setAttribute('aria-pressed', on); b.onclick = () => { izle.klasor[izle.tur] = c.id; for (const x of k.children) x.setAttribute('aria-pressed', x === b); sayfa(true); }; k.appendChild(b); if (on) setTimeout(() => { k.scrollLeft = b.offsetLeft - 40; }, 0); }
   }
   async function sayfa(bastan) {
-    if (izle.ara || !izle.liste) return; const cat = izle.klasor[izle.tur]; if (bastan) { izle.run++; izle.sira = 0; izle.toplam = 1; izle.mesgul = false; $('afis').textContent = ''; } if (!cat) { $('afis-son').textContent = 'Listede bu bölüm boş.'; return; }
-    if (izle.mesgul || izle.sira >= izle.toplam) return; const run = izle.run; izle.mesgul = true; $('afis-son').textContent = 'Yükleniyor…';
+    if (izle.ara || !izle.liste) return; const cat = izle.klasor[izle.tur]; if (bastan) { izle.run++; izle.sira = 0; izle.toplam = 1; izle.mesgul = false; $('afis').textContent = ''; } if (!cat) { $('afis-son').textContent = T('This part of the list is empty.'); return; }
+    if (izle.mesgul || izle.sira >= izle.toplam) return; const run = izle.run; izle.mesgul = true; $('afis-son').textContent = T('Loading…');
     const r = await tv('page', { kind: izle.tur, cat, from: izle.sira, n: 30 }); if (run !== izle.run) return; izle.mesgul = false; if (!r.ok) return r.code === 'closed' ? (izle.liste = null, yok(r)) : ($('afis-son').textContent = r.message);
     izle.sira += r.items.length; izle.toplam = r.items.length ? r.total : izle.sira; r.items.forEach(x => $('afis').appendChild(kutu(x))); $('afis-son').textContent = '';
   }
@@ -314,42 +348,44 @@
   for (const b of document.querySelectorAll('[data-tur]')) b.onclick = () => { if (izle.tur === b.dataset.tur) return; izle.tur = b.dataset.tur; klasorler(); sayfa(true); };
   let araT; async function bul() {
     const q = $('ara').value.trim(); clearTimeout(araT); if (q === izle.ara) return; izle.ara = q; const run = ++izle.run; if (!q) { $('raf').hidden = !izle.liste; return izle.liste ? sayfa(true) : izleAc(); }
-    $('raf').hidden = true; $('afis-son').textContent = 'Aranıyor…'; const r = await tv('find', { q }); if (run !== izle.run) return; if (!r.ok) return yok(r);
-    $('izle-yok').hidden = true; const a = $('afis'); a.textContent = ''; for (const [ad, l] of [['Filmler', r.vod], ['Diziler', r.series]]) if (l.length) { a.appendChild(yap('h2', '', ad)); l.forEach(x => a.appendChild(kutu(x))); }
-    $('afis-son').textContent = r.vod.length + r.series.length ? '' : '“' + q + '” adında film ya da dizi bulunamadı.';
+    $('raf').hidden = true; $('afis-son').textContent = T('Searching…'); const r = await tv('find', { q }); if (run !== izle.run) return; if (!r.ok) return yok(r);
+    $('izle-yok').hidden = true; const a = $('afis'); a.textContent = ''; for (const [ad, l] of [[T('Movies'), r.vod], [T('Series'), r.series]]) if (l.length) { a.appendChild(yap('h2', '', ad)); l.forEach(x => a.appendChild(kutu(x))); }
+    $('afis-son').textContent = r.vod.length + r.series.length ? '' : T('No movie or series called “{q}” was found.', { q });
   }
   $('ara').oninput = () => { clearTimeout(araT); araT = setTimeout(bul, 350); }; $('f-ara').onsubmit = e => { e.preventDefault(); $('ara').blur(); bul(); };
-  $('izle-ac').onclick = async () => { say('NvzTV açılıyor…'); const r = await call('/api/wake', {}); say(r.message, !r.ok); if (r.ok) setTimeout(() => { izle.liste = null; $('izle-yok').hidden = true; izleAc(); }, 6000); };
+  $('izle-ac').onclick = async () => { say(T('Opening NvzTV…')); const r = await call('/api/wake', {}); say(r.message, !r.ok); if (r.ok) setTimeout(() => { izle.liste = null; $('izle-yok').hidden = true; izleAc(); }, 6000); };
 
   /* Film ya da dizi kartı. Telefonun geri tuşu da kapatır. */
-  const saat = m => (m >= 60 ? Math.floor(m / 60) + ' sa ' : '') + (m % 60 ? m % 60 + ' dk' : '');
+  const saat = m => [m >= 60 ? T('{n} h', { n: Math.floor(m / 60) }) : '', m % 60 ? T('{n} min', { n: m % 60 }) : ''].filter(Boolean).join(' ');
   let kartRun = 0, odak = null;
   async function kartAc(x) {
     const run = ++kartRun, k = $('kart-ic'); if ($('kart').hidden) { odak = document.activeElement; history.pushState({ kart: 1 }, ''); } $('kart').hidden = false; $('kart').scrollTop = 0; document.body.style.overflow = 'hidden'; say(''); k.textContent = '';
-    k.appendChild(yap('h1', '', x.name)).style.margin = '84px 2px 6px'; k.appendChild(yap('p', '', 'TV’den alınıyor…')); $('kapat').focus();
+    k.appendChild(yap('h1', '', x.name)).style.margin = '84px 2px 6px'; k.appendChild(yap('p', '', T('Getting it from the TV…'))); $('kapat').focus();
     const r = await tv('about', { kind: x.kind, it: x.it }); if (run !== kartRun) return; if (!r.ok) { k.lastChild.textContent = r.message; return; } k.textContent = '';
     const g = r.back || r.pic, u = yap('div', 'ust'); if (g) { const i = yap('img'); i.alt = ''; i.src = g; i.onerror = () => i.remove(); if (!r.back) i.style.objectPosition = '50% 20%'; u.appendChild(i); } k.appendChild(u); k.appendChild(yap('h1', '', r.name));
-    k.appendChild(yap('p', '', [r.rating ? r.rating.toLocaleString('tr-TR') + ' puan' : '', r.year, r.length ? saat(r.length) : '', r.genre].filter(Boolean).join(', ')));
+    k.appendChild(yap('p', '', [r.rating ? T('Rating {n}', { n: r.rating.toLocaleString(YEREL) }) : '', r.year, r.length ? saat(r.length) : '', r.genre].filter(Boolean).join(', ')));
     const oyna = (yazi, q, cls) => { const b = yap('button', cls); b.type = 'button'; b.innerHTML = SIMGE.play; b.appendChild(document.createTextNode(yazi)); b.onclick = () => baslat(b, Object.assign({ kind: r.kind, it: r.it }, q)); return b; };
-    if (r.kind === 'series') k.appendChild(oyna(r.next.says, { ep: r.next.it }, 'ana')); else { k.appendChild(oyna(r.left ? 'TV’de devam et, ' + r.left + ' kaldı' : 'TV’de oynat', {}, 'ana')); if (r.left) k.appendChild(oyna('Baştan başlat', { first: 1 })); }
-    if (r.plot) k.appendChild(yap('p', 'ozet', r.plot)); if (r.director) k.appendChild(yap('p', '', 'Yönetmen: ' + r.director)); if (r.cast) k.appendChild(yap('p', '', 'Oyuncular: ' + r.cast)); if (r.kind !== 'series') return;
+    if (r.kind === 'series') k.appendChild(oyna(r.next.says, { ep: r.next.it }, 'ana')); else { k.appendChild(oyna(r.left ? T('Resume on the TV, {time} left', { time: r.left }) : T('Play on the TV'), {}, 'ana')); if (r.left) k.appendChild(oyna(T('Start from the beginning'), { first: 1 })); }
+    if (r.plot) k.appendChild(yap('p', 'ozet', r.plot)); if (r.director) k.appendChild(yap('p', '', T('Director') + ': ' + r.director)); if (r.cast) k.appendChild(yap('p', '', T('Cast') + ': ' + r.cast)); if (r.kind !== 'series') return;
     const s = yap('div', 'serit klasor'), l = yap('div'); s.style.marginTop = '20px'; const sezon = n => {
       Array.from(s.children).forEach((b, i) => b.setAttribute('aria-pressed', i === n)); l.textContent = '';
-      for (const e of r.seasons[n].eps) { const b = yap('button', 'bolum'), t = yap('span'), ad = /^\d+\. bölüm$/.test(e.name) ? e.num + '. bölüm' : e.num + '. ' + e.name; b.type = 'button'; b.appendChild(kare(e)); t.appendChild(yap('span', 'ad', ad)); const alt = [e.length ? saat(e.length) : '', e.p ? '%' + e.p + ' izlendi' : ''].filter(Boolean).join(', '); if (alt) t.appendChild(yap('small', '', alt)); b.appendChild(t); b.onclick = () => baslat(b, { kind: r.kind, it: r.it, ep: e.it }); l.appendChild(b); }
+      for (const e of r.seasons[n].eps) { const b = yap('button', 'bolum'), t = yap('span'), ad = e.name ? e.num + '. ' + e.name : T('Episode {n}', { n: e.num }); b.type = 'button'; b.appendChild(kare(e)); t.appendChild(yap('span', 'ad', ad)); const alt = [e.length ? saat(e.length) : '', e.p ? T('{n}% watched', { n: e.p }) : ''].filter(Boolean).join(', '); if (alt) t.appendChild(yap('small', '', alt)); b.appendChild(t); b.onclick = () => baslat(b, { kind: r.kind, it: r.it, ep: e.it }); l.appendChild(b); }
     };
     r.seasons.forEach((x, n) => { const b = yap('button', '', x.name); b.type = 'button'; b.onclick = () => sezon(n); s.appendChild(b); }); k.appendChild(s); k.appendChild(l); sezon(r.next.season); setTimeout(() => { const b = s.children[r.next.season]; if (b) s.scrollLeft = b.offsetLeft - 40; }, 0);
   }
   function kartKapat() { if ($('kart').hidden) return; kartRun++; $('kart').hidden = true; document.body.style.overflow = ''; say(''); if (odak && odak.isConnected) odak.focus({ preventScroll: true }); if (tab === 'izle' && izle.liste) surer(); }
   let basladi = false;
-  async function baslat(b, q) { if (basladi) return; basladi = true; b.disabled = true; say('TV’de açılıyor…', false, true); const r = await tv('play', q); basladi = false; b.disabled = false; say(r.message, !r.ok); }
+  async function baslat(b, q) { if (basladi) return; basladi = true; b.disabled = true; say(T('Opening on the TV…'), false, true); const r = await tv('play', q); basladi = false; b.disabled = false; say(r.message, !r.ok); }
   $('kapat').onclick = () => history.back(); addEventListener('popstate', kartKapat); addEventListener('keydown', e => { if (e.key === 'Escape' && !$('kart').hidden) history.back(); });
 
   for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(b.dataset.tab);
   $('ios').hidden = !/iPhone|iPad|iPod/.test(navigator.userAgent);
   $('adres').textContent = location.origin + '/send?k=' + (k || '') + '&u=';
   if (!k) return pair();
-  $('nav').hidden = false; show(/^#(gonder|izle|kumanda|iptv)$/.test(location.hash) ? location.hash.slice(1) : 'gonder');
-  addEventListener('hashchange', () => { if (/^#(gonder|izle|kumanda|iptv)$/.test(location.hash)) show(location.hash.slice(1)); });
+  /* #iptv ve #weather (eski adıyla #hava) aynı sekmeyi açar; TV'deki karekod hangisi içinse o üstte durur. */
+  const git = h => { if (!/^#(gonder|izle|kumanda|iptv|hava|weather)$/.test(h)) return false; const hava = h === '#hava' || h === '#weather'; $('s-iptv').prepend($(hava ? 'b-hava' : 'b-iptv')); show(hava ? 'iptv' : h.slice(1)); return true; };
+  $('nav').hidden = false; if (!git(location.hash)) show('gonder');
+  addEventListener('hashchange', () => git(location.hash));
   stateTimer = setInterval(() => { if (!document.hidden && tab === 'kumanda') refresh(); }, 3000);
 })();
 </script>

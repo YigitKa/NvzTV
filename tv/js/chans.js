@@ -13,7 +13,7 @@
     }
     get page() { const p = S.app.pages.live; return p && p.cats && S.app.page === p && !S.app.detail ? p : null; }
     async start() {
-      this.say('Kanallar yükleniyor…');
+      this.say(S.t('Loading channels…'));
       try {
         const page = this.page; this.cats = page ? page.cats : V.ownFolders().concat(await S.app.source.cats('live')); if (!P.ui || P.ui.chans !== this) return;
         const own = page && page.shown && page.list.items === P.list ? this.cats.indexOf(page.shown) : -1, at = own >= 0 ? own : this.cats.findIndex(c => !c.own && (P.item.cats || []).includes(c.id));
@@ -25,7 +25,7 @@
       const run = this.run = (this.run || 0) + 1;
       try {
         const items = c.own ? c.get().slice() : await S.app.source.items('live', c.id); if (run !== this.run) return;
-        this.shown = c; this.say(items.length ? '' : c.none || 'Bu klasörde kanal yok.'); this.list.set(items, Math.max(0, items.findIndex(i => P.item && i.id === P.item.id)));
+        this.shown = c; this.say(items.length ? '' : c.none || S.t('No channels in this folder.')); this.list.set(items, Math.max(0, items.findIndex(i => P.item && i.id === P.item.id)));
         if (this.wantList) { this.wantList = false; if (!this.toList()) this.toCats(); }
       } catch (e) { if (run === this.run) this.say(e.message); }
     }
@@ -61,7 +61,7 @@
       c.moved = true;
       if (c.list.has()) {
         if (k === 'left') return c.toCats();
-        if (k === 'red' || k === 'yellow') { const it = c.list.items[c.list.at]; S.toast(S.lib.toggleFav(it) ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.'); return c.list.redraw(c.list.at); }
+        if (k === 'red' || k === 'yellow') { const it = c.list.items[c.list.at]; S.toast(S.t(S.lib.toggleFav(it) ? 'Added to favourites.' : 'Removed from favourites.')); return c.list.redraw(c.list.at); }
         if (k !== 'right') c.list.key(k); return;
       }
       if (!c.groups.has()) return c.cats && (c.toList() || c.toCats());

@@ -1,27 +1,48 @@
 'use strict';
-/* Ankara hava durumu (Open-Meteo: ücretsiz, hesap istemiyor). Son veri saklanır; internet yoksa o gösterilir. */
+/* Seçilen yerin hava durumu (Open-Meteo: ücretsiz, hesap istemiyor). Yer Ayarlar'dan ya da telefondan seçilir; seçilene kadar TV'nin saat diliminin şehri.
+   Son veri saklanır; internet yoksa o gösterilir. */
 (function () {
-  const PLACE = { name: 'Ankara', lat: 39.93, lon: 32.86 };
-  const URL_ = 'https://api.open-meteo.com/v1/forecast?latitude=' + PLACE.lat + '&longitude=' + PLACE.lon +
+  const from = p => 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon +
     '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
-    '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=Europe%2FIstanbul&forecast_days=7';
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=7';
 
   const KIND = c => (c === 0 ? 'clear' : c <= 2 ? 'partly' : c === 3 ? 'cloudy' : c <= 48 ? 'fog' : c >= 95 ? 'storm' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : 'rain');
-  const LABEL = { 0: 'Açık', 1: 'Az bulutlu', 2: 'Parçalı bulutlu', 3: 'Kapalı', 45: 'Sisli', 48: 'Kırağılı sis', 51: 'Hafif çisenti', 53: 'Çisenti', 55: 'Yoğun çisenti', 56: 'Donan çisenti', 57: 'Donan çisenti', 61: 'Hafif yağmurlu', 63: 'Yağmurlu', 65: 'Kuvvetli yağmurlu', 66: 'Donan yağmur', 67: 'Donan yağmur', 71: 'Hafif karlı', 73: 'Karlı', 75: 'Yoğun karlı', 77: 'Kar taneli', 80: 'Hafif sağanak', 81: 'Sağanak', 82: 'Kuvvetli sağanak', 85: 'Kar sağanağı', 86: 'Yoğun kar sağanağı', 95: 'Gök gürültülü', 96: 'Dolu ve fırtına', 99: 'Dolu ve fırtına' };
+  const LABEL = { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 48: 'Freezing fog', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 56: 'Freezing drizzle', 57: 'Freezing drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain', 71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Light showers', 81: 'Showers', 82: 'Heavy showers', 85: 'Snow showers', 86: 'Heavy snow showers', 95: 'Thunderstorm', 96: 'Thunderstorm with hail', 99: 'Thunderstorm with hail' };
 
-  /* Sunucu Ankara saatini saat dilimsiz verir; TV'nin dilimi ne olursa olsun aynı anı bul. */
-  const at = s => Date.parse(s + ':00+03:00');
+  /* ---- Yer arama ---- */
+  const ask = (q, lang) => fetch('https://geocoding-api.open-meteo.com/v1/search?count=100&format=json&language=' + lang + '&name=' + encodeURIComponent(q)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => (j.results || []).filter(x => /^PPL/.test(x.feature_code)));
+  const bare = s => String(s || '').replace(/ (İlçesi|İli)$/, ''); // Türkçe yanıtta idari adların eki
 
   const W = S.weather = {
-    place: PLACE.name, data: S.db.get('weather', null), listeners: [], label: c => LABEL[c] || 'Açık', kind: KIND,
+    spot: S.db.get('place', null) || S.db.get('placeAuto', null), get place() { return this.spot ? this.spot.name : ''; }, data: S.db.get('weather', null), listeners: [], label: c => S.t(LABEL[c] || 'Clear'), kind: KIND,
     on(f) { this.listeners.push(f); },
+    /* Eski yerin havası bir an bile yeni adla görünmesin: önce silinir, sonra alınır. */
+    move(p) { this.spot = Object.assign({ name: p.name, lat: p.lat, lon: p.lon }, p.cc ? { cc: p.cc } : {}); S.db.set('place', this.spot); this.data = null; S.db.set('weather', null); this.listeners.forEach(f => f()); return this.load(); },
+    /* Hiç seçilmediyse: "Europe/Istanbul" → Istanbul. Ülke bilgisi de buradan gelir. */
+    async guess() {
+      let zone = ''; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* bilinmiyor */ } if (!/^[A-Z]\w+\/[A-Z]/.test(zone) || /^Etc\//.test(zone)) return;
+      const hit = (await ask(zone.split('/').pop().replace(/_/g, ' '), S.lang).catch(() => [])).filter(x => x.timezone === zone).sort((a, b) => (b.population || 0) - (a.population || 0))[0]; if (!hit || this.spot) return;
+      this.spot = { name: hit.name, lat: hit.latitude, lon: hit.longitude, cc: hit.country_code }; S.db.set('placeAuto', this.spot);
+    },
+    /* Aynı adda onlarca köy var: önce adı tutan il ve ilçe merkezleri (yarım yazılmışsa büyük şehirler), sonra kalabalık olanlar. "Kadıköy İstanbul" gibi yazılırsa ilk sözcük aranır, kalanı süzer.
+       Telefondaki eşi: yerBul (phone/index.html). */
+    async search(q) {
+      const f = S.fold, w = q.split(/[\s,]+/).filter(Boolean); let l = await ask(q, S.lang), n = f(q);
+      if (!l.length && w.length > 1) { n = f(w[0]); const more = w.slice(1).map(f); l = (await ask(w[0], S.lang)).filter(x => { const t = f([x.name, x.admin2, x.admin1, x.country].join(' ')); return more.every(m => t.includes(m)); }); }
+      const mark = x => (f(x.name) === n ? 4 : 0) + (/^PPL(C|A2?)$/.test(x.feature_code) || f(bare(x.admin2)) === f(x.name) ? 2 : 0) + (x.population > 2e5 && f(x.name).startsWith(n) ? 3 : 0), had = {};
+      return l.map(x => [mark(x), x.population || 0, x]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).map(a => a[2])
+        .map(x => ({ name: x.name, lat: x.latitude, lon: x.longitude, cc: x.country_code || '', more: [bare(x.admin2), bare(x.admin1), x.country_code === S.country ? '' : x.country].filter((y, i, a) => y && f(y) !== f(x.name) && !a.slice(i + 1).some(z => f(z) === f(y))).join(', ') }))
+        .filter(x => { const k = x.name + '|' + x.more; return had[k] ? false : (had[k] = true); }).slice(0, 8);
+    },
     async load() {
+      if (!this.spot) await this.guess(); const spot = this.spot; if (!spot) return this.listeners.forEach(f => f());
       try {
-        const r = await fetch(URL_, { cache: 'no-store' });
+        const r = await fetch(from(spot), { cache: 'no-store' });
         if (!r.ok) throw new Error(r.status);
-        const j = await r.json();
+        const j = await r.json(); if (spot !== this.spot) return; // bu arada başka yer seçildi
+        const at = s => Date.parse(s + ':00Z') - j.utc_offset_seconds * 1000; // sunucu yerin kendi saatini dilimsiz verir
         this.data = {
-          at: Date.now(),
+          at: Date.now(), off: j.utc_offset_seconds * 1000,
           now: { t: j.current.temperature_2m, feels: j.current.apparent_temperature, hum: j.current.relative_humidity_2m, wind: j.current.wind_speed_10m, code: j.current.weather_code, day: !!j.current.is_day },
           hours: j.hourly.time.map((t, i) => ({ at: at(t), t: j.hourly.temperature_2m[i], code: j.hourly.weather_code[i], rain: j.hourly.precipitation_probability[i], day: !!j.hourly.is_day[i] })),
           days: j.daily.time.map((t, i) => ({ at: at(t + 'T12:00'), max: j.daily.temperature_2m_max[i], min: j.daily.temperature_2m_min[i], code: j.daily.weather_code[i], rain: j.daily.precipitation_probability_max[i], rise: at(j.daily.sunrise[i]), set: at(j.daily.sunset[i]) }))
@@ -30,6 +51,10 @@
       } catch (e) { console.warn('Hava durumu alınamadı', e); }
       this.listeners.forEach(f => f());
     },
+    /* Saat ve gün, seçilen yerin kendi saatiyle yazılır (TV başka ülkede olsa da). */
+    local(t) { return new Date(t + (this.data && this.data.off !== undefined ? this.data.off : -new Date(t).getTimezoneOffset() * 60e3)); },
+    clock(t) { return S.hm(this.local(t), 'UTC'); },
+    weekday(t) { return S.date(this.local(t), { weekday: 'long', timeZone: 'UTC' }); },
     fresh() { return this.data && Date.now() - this.data.at < 6 * 3600e3; },
     /* Günün evresi gerçek gün doğumu ve batımından gelir. */
     phase() {

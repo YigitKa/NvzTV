@@ -5,7 +5,7 @@
   const el = S.el, V = S.views, P = S.player, R = S.ending, { go, stage, facts } = V.h;
   const box = () => document.getElementById('player');
   const saver = on => { try { const c = webapis.appcommon, s = c.AppCommonScreenSaverState; c.setScreenSaver(on ? s.SCREEN_SAVER_ON : s.SCREEN_SAVER_OFF); } catch (e) { /* bilgisayarda yok */ } };
-  const proper = e => (/^\d+\. bölüm$/.test(e.name) ? '' : e.name);
+  const proper = e => (S.plainEp(e) ? '' : e.name);
 
   Object.assign(P, {
     nextEp() { return this.item && this.item.kind === 'ep' && this.list ? this.list[this.index + 1] || null : null; },
@@ -40,13 +40,13 @@
     offer(over) {
       const u = this.ui, n = this.nextEp(); if (!u || !n) return; this.hideBar(); this.closeSheet(); this.closeEps(); this.dropCard();
       const num = el('div', { class: 'num' }), name = proper(n), pic = S.img(S.pic(n.logo, 'w300')), c = u.card = { ms: R.COUNT * 1000, n: R.COUNT, num, over }; num.appendChild(el('b', { text: String(R.COUNT) }));
-      c.acts = el('div', { class: 'gos' }); c.el = el('div', { class: 'upnext' }, [el('div', { class: 'still' }, [pic, num]), el('div', { class: 'tx' }, [el('small', { text: 'Sonraki bölüm' }), el('h2', { text: V.epName(n) }), name ? el('p', { text: name }) : null, c.acts])]);
+      c.acts = el('div', { class: 'gos' }); c.el = el('div', { class: 'upnext' }, [el('div', { class: 'still' }, [pic, num]), el('div', { class: 'tx' }, [el('small', { text: S.t('Next episode') }), el('h2', { text: V.epName(n) }), name ? el('p', { text: name }) : null, c.acts])]);
       this.cardActs(); box().appendChild(c.el); box().classList.add('card-on'); S.focus(c.acts.firstChild);
     },
     cardActs() {
       const c = this.ui.card, had = c.acts.contains(document.activeElement); c.acts.textContent = '';
-      c.acts.appendChild(go('main', 'play', 'Şimdi izle', () => this.advance(false)));
-      c.acts.appendChild(c.over ? go('', 'list', 'Listeye dön', () => this.close()) : go('', 'close', 'Jeneriği izle', () => { this.skipCard = true; this.dropCard(); })); if (had) S.focus(c.acts.firstChild);
+      c.acts.appendChild(go('main', 'play', S.t('Watch now'), () => this.advance(false)));
+      c.acts.appendChild(c.over ? go('', 'list', S.t('Back to the list'), () => this.close()) : go('', 'close', S.t('Watch the credits'), () => { this.skipCard = true; this.dropCard(); })); if (had) S.focus(c.acts.firstChild);
     },
     dropCard() { const u = this.ui; if (!u || !u.card) return; u.card.el.remove(); u.card = null; box().classList.remove('card-on'); },
     advance(auto) {
@@ -69,8 +69,8 @@
     /* ---- Uzun süre kumandaya dokunulmadı ---- */
     askStill() {
       const n = this.nextEp(), u = this.ui; this.hideBar(); this.closeSheet(); this.halt(); this.waiting(''); this.text(''); saver(true); this.report();
-      const yes = go('main', 'play', 'Devam et', () => { this.row = 0; this.touched = Date.now(); saver(false); this.goTo(this.index + 1); }), art = S.img(S.pic((n.show && n.show.back) || n.logo, 'w1280'));
-      u.ask = el('div', { class: 'still-there' }, [art, el('div', { class: 'tx' }, [el('h1', { text: 'Hâlâ izliyor musun?' }), el('p', { text: (n.series || (n.show && n.show.name) || '') + ', sırada ' + V.epName(n) + (proper(n) ? ': ' + proper(n) : '') }), el('div', { class: 'gos' }, [yes, go('', 'list', 'Listeye dön', () => this.close())])])]);
+      const yes = go('main', 'play', S.t('Resume'), () => { this.row = 0; this.touched = Date.now(); saver(false); this.goTo(this.index + 1); }), art = S.img(S.pic((n.show && n.show.back) || n.logo, 'w1280'));
+      u.ask = el('div', { class: 'still-there' }, [art, el('div', { class: 'tx' }, [el('h1', { text: S.t('Are you still watching?') }), el('p', { text: S.t('{show}, next is {what}', { show: n.series || (n.show && n.show.name) || '', what: V.epName(n) + (proper(n) ? ': ' + proper(n) : '') }) }), el('div', { class: 'gos' }, [yes, go('', 'list', S.t('Back to the list'), () => this.close())])])]);
       box().appendChild(u.ask); S.focus(yes); this.askTimer = setTimeout(() => { if (this.ui && this.ui.ask) this.close(); }, R.QUIET);
     },
 
@@ -80,7 +80,7 @@
       const seasons = []; all.forEach(e => { const s = seasons.find(x => x.id === e.season); if (s) s.items.push(e); else seasons.push({ id: e.season, items: [e] }); });
       const e = u.eps = { seasons, at: Math.max(0, seasons.findIndex(s => s.items.includes(all[this.index]))), tabs: el('div', { class: 'chips' }) };
       e.list = new S.VList({ rowH: 18.2, draw: x => V.epCard(x, x.id === now.id), pick: x => (x.id === now.id ? this.closeEps() : this.goTo(all.indexOf(x))) });
-      seasons.forEach((s, i) => e.tabs.appendChild(S.btn('chip', (s.id || 1) + '. sezon', () => { this.epsSeason(i); e.list.focus(); })));
+      seasons.forEach((s, i) => e.tabs.appendChild(S.btn('chip', S.t('Season {n}', { n: s.id || 1 }), () => { this.epsSeason(i); e.list.focus(); })));
       e.el = el('div', { class: 'epsheet' }, el('div', { class: 'eps' }, [el('div', { class: 'chipbox' }, e.tabs), e.list.el])); box().appendChild(e.el); box().classList.add('sheet-on');
       this.epsSeason(e.at, seasons[e.at].items.findIndex(x => x.id === now.id)); e.list.focus();
     },
@@ -122,12 +122,12 @@
     return out.slice(0, 20);
   }
   V.After = class {
-    constructor(it) { this.it = it; this.main = el('div', { class: 'sheet2' }); this.rows = new S.Rows({ gap: 2.4 }); this.rows.onFocus = x => this.look(x); this.el = el('div', { class: 'page detail after' }, [el('p', { class: 'done' }, [S.icon('check'), el('span', { text: it.name + (it.kind === 'series' ? ' dizisi bitti' : ' bitti') })]), this.main, this.rows.el]); }
+    constructor(it) { this.it = it; this.main = el('div', { class: 'sheet2' }); this.rows = new S.Rows({ gap: 2.4 }); this.rows.onFocus = x => this.look(x); this.el = el('div', { class: 'page detail after' }, [el('p', { class: 'done' }, [S.icon('check'), el('span', { text: S.t(it.kind === 'series' ? 'You finished the series {name}' : 'You finished {name}', { name: it.name }) })]), this.main, this.rows.el]); }
     show() {
       S.sky.set('art'); S.sky.el.classList.add('calm'); stage(this.cur || this.it); if (this.list) return;
       V.recs(this.it).then(l => {
         this.list = l; if (!l.length) { if (S.app.detail === this) S.app.close(); return; }
-        const film = this.it.kind !== 'series'; this.rows.set([{ id: 'after', title: film ? 'Sırada bunlardan biri olabilir' : 'Bunlara da bakabilirsin', icon: film ? 'vod' : 'series', w: 20, h: 30, items: l, card: x => V.poster(x), pick: x => S.app.open(new V[film ? 'Film' : 'Show'](x)) }]); if (S.app.detail === this) this.enter();
+        const film = this.it.kind !== 'series'; this.rows.set([{ id: 'after', title: S.t(film ? 'You might like one of these next' : 'You can look at these too'), icon: film ? 'vod' : 'series', w: 20, h: 30, items: l, card: x => V.poster(x), pick: x => S.app.open(new V[film ? 'Film' : 'Show'](x)) }]); if (S.app.detail === this) this.enter();
       }).catch(() => { if (S.app.detail === this) S.app.close(); });
     }
     look(x) { if (!x) return; const was = this.cur; this.cur = x; this.write(x);

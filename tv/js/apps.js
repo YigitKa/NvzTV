@@ -1,93 +1,75 @@
 'use strict';
-/* TV'de yüklü uygulamalar, logoları, kullanım sırası ve her uygulamanın yeni bölümleri. */
+/* TV'de yüklü uygulamalar, simgeleri, kullanım sırası ve her uygulamanın yeni bölümleri.
+   Burada uygulama adı ya da kimliği yazmaz: liste TV'den, simge TV'den, yeni bölümü olan platformlar TVmaze'den gelir. */
 (function () {
-  const G = 'M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814z';
-  const word = (t, x, y, size, w, more) => '<text x="' + x + '" y="' + y + '" font-size="' + size + '" font-weight="' + w + '" text-anchor="middle" fill="var(--word)" font-family="Bricolage,sans-serif" ' + (more || '') + '>' + t + '</text>';
-  const at = (x, y, s, body) => '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' + body + '</g>';
-  /* Logo TV'deki uygulamanın kendi simgesidir; buradaki çizim yalnızca TV simge vermezse kullanılır (YouTube'da verdiği boş Tizen simgesi: drawn).
-     Çizim alanı 220×134. --mark logonun, --word yazının rengi. */
-  const KNOWN = [
-    { key: 'yt', on: 'YouTube’da', name: 'YouTube', ids: ['9Ur5IzDKqV.TizenYouTube', '111299001912'], re: /^youtube$/, web: ['YouTube'], drawn: true, tile: ['#ffffff', '#eceff5', '#ff0033', '#0f0f0f'],
-      art: at(22, 43, 2, '<path d="' + G + '" fill="var(--mark)"/><path d="M9.545 15.568V8.432L15.818 12z" fill="#fff"/>') + word('YouTube', 142, 79, 33, 700, 'letter-spacing="-1.600"') },
-    { key: 'nf', on: 'Netflix’te', name: 'Netflix', ids: ['org.tizen.netflix-app', '3201907018807', '11101200001'], re: /^netflix/, web: ['Netflix'], tile: ['#ffffff', '#f4f4f4', '#e50914', '#e50914'],
-      art: at(71, 27, 3.3, '<path d="M5.4 0h4.7v23.55c-1.600.05-3.100.2-4.700.45zM13.900 0h4.700v24a45 45 0 0 0-4.700-.45z" fill="#b1060f"/><path d="M5.400 0h4.710L18.600 24a45 45 0 0 0-4.850-.45z" fill="var(--mark)"/>') },
-    { key: 'dp', on: 'Disney+’ta', name: 'Disney+', ids: ['MCmYXNxgcu.DisneyPlus', '3201901017640'], re: /^disney/, web: ['Disney+'], tile: ['#0b2a3c', '#0a6a78', '#ffffff', '#ffffff'],
-      art: '<path d="M44 56C74 22 146 20 178 58" fill="none" stroke="var(--mark)" stroke-width="4.500" stroke-linecap="round"/>' + word('Disney+', 110, 96, 44, 650, 'letter-spacing="-1.500"') },
-    { key: 'pv', on: 'Prime Video’da', name: 'Prime Video', ids: ['org.tizen.primevideo', '3201910019365', '3201512006785'], re: /prime ?video/, web: ['Prime Video'], tile: ['#1a98ff', '#0f7be0', '#ffffff', '#ffffff'],
-      art: word('prime', 110, 58, 38, 700, 'letter-spacing="-1"') + word('video', 110, 90, 38, 700, 'letter-spacing="-1"') + '<path d="M70 101c24 15 56 15 79 1M151 111l1-12-12 1" fill="none" stroke="var(--mark)" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/>' },
-    { key: 'hb', on: 'HBO Max’te', name: 'HBO Max', ids: ['5b8c3eb16b.BeamCTVDev', '3202301029760', '3201601007230'], re: /^(hbo )?max$/, web: ['HBO Max', 'Max'], tile: ['#14161f', '#05060a', '#ffffff', '#ffffff'],
-      art: word('HBO', 110, 71, 52, 800, 'letter-spacing="-1"') + word('max', 110, 102, 36, 700, 'letter-spacing="0"') },
-    { key: 'tv', on: 'Apple TV’de', name: 'Apple TV', ids: ['com.samsung.tv.aria-video', '3201807016597'], re: /^apple tv/, web: ['Apple TV', 'Apple TV+'], tile: ['#333333', '#0f0f0f', '#ffffff', '#ffffff'],
-      art: at(44, 34, 2.55, '<path fill="var(--mark)" d="M12.152 6.896c-.948 0-2.415-1.078-3.960-1.040-2.040.027-3.910 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.090 1.013 1.454 2.208 3.090 3.792 3.039 1.520-.065 2.090-.987 3.935-.987 1.831 0 2.350.987 3.960.948 1.637-.026 2.676-1.480 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.220-4.857-.026-3.040 2.480-4.494 2.597-4.559-1.429-2.090-3.623-2.324-4.390-2.376-2-.156-3.675 1.090-4.610 1.090zM15.530 3.830c.843-1.012 1.400-2.427 1.245-3.830-1.207.052-2.662.805-3.532 1.818-.780.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>') + word('tv', 144, 94, 70, 600, 'letter-spacing="-3"') },
-    { key: 'sp', name: 'Spotify', ids: ['rJeHak5zRg.Spotify', '3201606009684'], re: /^spotify/, tile: ['#1ed760', '#1ed760', '#0a0a0a', '#0a0a0a'],
-      art: at(72, 29, 3.17, '<path fill="var(--mark)" d="M12 0C5.400 0 0 5.400 0 12s5.400 12 12 12 12-5.400 12-12S18.660 0 12 0zm5.521 17.340c-.240.359-.660.480-1.021.240-2.820-1.740-6.360-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.120-.421.180-.780.540-.900 4.560-1.021 8.520-.600 11.640 1.320.420.180.479.659.301 1.020zm1.440-3.300c-.301.420-.841.600-1.262.300-3.239-1.980-8.159-2.580-11.939-1.380-.479.120-1.020-.120-1.140-.600-.120-.480.120-1.021.600-1.141C9.600 9.900 15 10.561 18.720 12.840c.361.181.540.780.241 1.200zm.120-3.360C15.240 8.400 8.820 8.160 5.160 9.301c-.600.179-1.200-.181-1.380-.721-.180-.601.180-1.200.720-1.381 4.260-1.260 11.280-1.020 15.721 1.621.539.300.719 1.020.419 1.560-.299.421-1.020.599-1.559.300z"/>') },
-    { key: 'tw', name: 'Twitch', ids: ['Jz7aUrV2Q4.Twitch', '3202203026841'], re: /^twitch/, tile: ['#9146ff', '#9146ff', '#ffffff', '#ffffff'],
-      art: at(72, 29, 3.17, '<path fill="var(--mark)" fill-rule="evenodd" d="M11.571 4.714h1.715v5.143H11.570zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/>') },
-    { key: 'xb', name: 'Xbox', ids: ['GHI3a0zMSx.XboxGamePass', '3202203026799'], re: /^xbox/, wild: /xbox|gamepass|xcloud/i, tile: ['#107c10', '#0b5e0b', '#ffffff', '#ffffff'],
-      art: word('XBOX', 110, 81, 44, 700, 'letter-spacing="2"') },
-    { key: 'web', name: 'İnternet', ids: ['org.tizen.browser', '3202010022079', '3201907018784'], re: /^(internet|browser|web browser|samsung internet)/, tile: ['#5f7dfa', '#5f7dfa', '#ffffff', '#ffffff'],
-      art: at(72, 29, 3.17, '<g fill="none" stroke="var(--mark)" stroke-width="1.700"><circle cx="12" cy="12" r="10.500"/><path d="M1.500 12h21M12 1.500c6 6.500 6 14.500 0 21M12 1.500c-6 6.500-6 14.500 0 21M3.500 6.300c5 2.600 12 2.600 17 0M3.500 17.700c5-2.600 12-2.600 17 0"/></g>') },
-    { key: 'home', name: 'TV ana ekranı', ids: ['com.samsung.tv.csfs'], re: /^tv ana ekrani$/, drawn: true, tile: ['#4a5cae', '#232c66', '#ffffff', '#ffffff'],
-      art: at(72, 27, 3.17, '<g fill="none" stroke="var(--mark)" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"><rect x="1.500" y="3" width="21" height="14.500" rx="2.600"/><path d="M8 21.500h8M8.300 10.800L12 7.500l3.700 3.300M9.300 10.200v3.600h5.400v-3.600"/></g>') }
-  ];
-  const css = KNOWN.map(k => '.k-' + k.key + '{--mark:' + k.tile[2] + ';--word:' + k.tile[3] + '}.face.k-' + k.key + '{background-image:linear-gradient(165deg,' + k.tile[0] + ',' + k.tile[1] + ')}').join('');
-  document.head.appendChild(S.el('style', { text: css }));
+  /* Uygulama değil, TV'nin kendi parçaları: Samsung ana ekranı ve TV'nin tarayıcısı her Tizen TV'de bu kimlikte. */
+  const TV = S.TV = { home: 'com.samsung.tv.csfs', browser: 'org.tizen.browser' };
 
-  /* TV, mağaza uygulamalarıyla birlikte yüzlerce gizli sistem parçasını da "görünür" diye verir; kimliğinden ayırıyoruz. */
-  const system = a => /^(org\.(tizen|volt)|com\.samsung|samsung|2\d{3}ePop)/.test(a.id) || (!/\./.test(a.id) && !/^\d{8,}$/.test(a.id)) || /emanual$|\.SecurityCenter$/i.test(a.id);
-  const byId = a => KNOWN.find(k => k.ids.includes(a.id)), known = a => byId(a) || (system(a) && !a.met ? null : KNOWN.find(k => k.re.test(S.fold(a.name).trim())));
-  const file = p => (/^(https?|file|data):|^logo\//.test(p) ? p : 'file://' + p);
-  const BRAND = [['netflix', 'nf'], ['disney+', 'dp'], ['primevideo', 'pv'], ['hbomax', 'hb'], ['appletv+', 'tv'], ['exxen', '', 'exxen'], ['tabii', '', 'tabii'], ['gain', '', 'gain'], ['mubi', '', 'mubi'], ['tv+', '', 'tvplus'], ['beinconnect', '', 'bein'], ['reelshorts', '', 'reel'], ['imdbilk250', '', 'imdb']];
+  /* TV, uygulamalarla birlikte iki yüz kadar gizli sistem parçasını da "görünür" diye verir. Adına bakmadan ayırt eden izler:
+     - simgesi yoktur ya da simgesi başka bir paketten alınmıştır,
+     - Samsung ve Tizen paketlerinde gerçek uygulamalar sonradan yüklenen bölümde (/opt) durur, parçalar yazılımın içindedir (/usr),
+     - parçanın adı ekrana değil geliştiriciye yazılmıştır (AmbientFTE, CSBilling, voice application),
+     - parçalar aynı hazır simge dosyasını paylaşır (images.png).
+     Yanılırsa Ayarlar > Uygulamalar'dan elle gösterilir ya da gizlenir. */
+  const PART = /^(org\.(tizen|volt)|com\.samsung|samsung)\b/i, UTIL = /\.(emanual|SecurityCenter)$|^\d{4}ePop/i;
+  const folder = p => (/\/apps\/([^/]+)\//.exec(p) || [])[1] || '', leaf = p => String(p || '').split('/').pop();
+  const spoken = n => !/^\p{Ll}/u.test(n) && !/\p{Ll}\p{Lu}|\p{Lu}{2}\p{Ll}/u.test(n) && !/\w[._-]\w/.test(n) && !/\b(app|application)$/i.test(n);
+  function isApp(a, all) {
+    if (a.id === TV.browser) return true; // yazılımın içinde durur ama uygulamadır
+    if (!a.icon || !a.name) return false; const f = folder(a.icon); if (f && a.id !== f && !a.id.startsWith(f + '.')) return false;
+    if (!PART.test(a.id)) return /\./.test(a.id) && !UTIL.test(a.id);
+    return !/^\/usr\//.test(a.icon) && all.filter(b => leaf(b.icon) === leaf(a.icon)).length < 3 && spoken(a.name);
+  }
+  /* "Spotify - Music and Podcasts" → Spotify. "Apple TV+" ile "Apple TV" aynı sayılır. */
+  const brief = n => String(n || '').split(/\s+[-–|]\s+|:\s/)[0].trim(), tag = n => S.fold(brief(n)).replace(/[^\p{L}\p{N}+]/gu, '').replace(/\+$/, '');
+  const byName = (a, b) => a.name.localeCompare(b.name, S.lang);
+  const file = p => (/^(https?|file|data):|^\//.test(p) && !/^\/(opt|usr)\//.test(p) ? p : 'file://' + p);
+
   const Apps = S.apps = {
-    list: S.db.get('apps', [{ id: '111299001912', name: 'YouTube', key: 'yt' }, { id: 'org.tizen.browser', name: 'İnternet', key: 'web' }]), listeners: [], from: '',
+    tag, isApp, all: [], live: [], list: (S.db.get('apps', []) || []).filter(a => !a.key), pick: S.db.get('appPick', {}), extra: S.db.get('appExtra', []).filter(a => a.icon), listeners: [],
     on(f) { this.listeners.push(f); },
-    /* Önce TV'nin kendi uygulama listesi; vermezse servis bilinen uygulamaları TV'ye tek tek sorar. */
     async load() {
-      const own = await this.installed().catch(e => { console.warn('Uygulama listesi alınamadı', e); return []; });
-      own.push(...this.extra.filter(x => !own.some(a => a.id === x.id))); let list = this.tidy(own); this.from = 'tv';
-      if (list.filter(a => a.key).length < 2) { const more = await fetch(S.link.base + '/ui/apps').then(r => r.json()).then(r => r.apps, () => []); list = this.tidy(own.concat(more)); this.from = 'service'; }
-      if (!list.length) return;
-      [['web', 'org.tizen.browser', 'İnternet'], ['home', 'com.samsung.tv.csfs', 'TV ana ekranı']].forEach(([key, id, name]) => { if (!list.some(a => a.key === key)) list.push({ id, name, key }); });
-      if (!list.some(a => a.key === 'xb')) list.push({ id: '', name: 'Xbox', key: 'xb', icon: 'logo/xbox.jpg' }); // TV bildirmiyor: konsol HDMI'da, uygulaması listede yok
-      list = this.order(list);
-      if (JSON.stringify(list) !== JSON.stringify(this.list)) { this.list = list; S.db.set('apps', list); this.listeners.forEach(f => f()); }
+      const [raw] = await Promise.all([this.installed().catch(e => { console.warn('Uygulama listesi alınamadı', e); return []; }), S.plugs.look()]);
+      this.extra = this.extra.filter(x => !raw.some(a => a.id === x.id)); if (!raw.length) return this.put(this.list.filter(a => !a.kind || a.kind === 'web'));
+      this.put(this.tidy(raw.concat(this.extra))); this.tell();
     },
+    put(l) { const list = this.order(l.concat(S.plugs.tiles(), { id: TV.home, name: S.t('TV home screen'), kind: 'home' })); if (JSON.stringify(list) === JSON.stringify(this.list)) return; this.list = list; S.db.set('apps', list); this.listeners.forEach(f => f()); },
     installed() {
-      const tz = window.tizen; if (!tz || !tz.application || !tz.application.getAppsInfo) return Promise.resolve([]);
+      const tz = window.tizen; if (!tz || !tz.application || !tz.application.getAppsInfo) return Promise.resolve(window.NVZ_APPS || []);
       let me = ''; try { me = tz.application.getCurrentApplication().appInfo.packageId; } catch (e) { /* bilinmiyor */ }
       return new Promise((ok, no) => tz.application.getAppsInfo(l => ok(Array.from(l).filter(a => a.show !== false && a.name && a.packageId !== me).map(a => ({ id: a.id, name: a.name, icon: a.iconPath || '' }))), no));
     },
-    /* TV'nin listede vermediği uygulamalar (Xbox gibi): bir kez öne geldiklerinde tanınır ve kutuları eklenir. */
-    extra: S.db.get('appExtra', []),
-    hunt: 0, // Xbox sayfasından Samsung ekranına geçildiyse bu ana kadar açılan, TV'nin listesinde olmayan ilk uygulama Xbox'tır
-    met(id) {
-      const k = byId({ id }) || KNOWN.find(x => x.wild && x.wild.test(id)) || (Date.now() < this.hunt && !system({ id }) && !this.list.some(a => a.id === id) ? KNOWN.find(x => x.key === 'xb') : null); if (!k || !k.wild || this.extra.some(a => a.id === id) || this.list.some(a => a.id === id)) return false;
-      this.hunt = 0; const a = { id, name: k.name, met: true, icon: 'logo/xbox.jpg' }; try { const i = window.tizen.application.getAppInfo(id); if (i.iconPath) a.icon = i.iconPath; } catch (e) { /* TV bilgisini vermiyor: kendi çizimimiz */ }
-      this.extra.push(a); S.db.set('appExtra', this.extra); this.load(); return true;
-    },
+    /* Önce kullanıcının seçimi, sonra yukarıdaki izler. all: simgesi olan her şey, Ayarlar'da gösterilir. */
+    shown(a, raw) { return this.pick[a.id] !== undefined ? this.pick[a.id] : !!a.met || isApp(a, raw); },
     tidy(raw) {
-      const seen = {}, out = [];
-      raw.filter(a => byId(a) || a.met || !system(a)).sort((a, b) => !byId(a) - !byId(b)).forEach(a => { const k = known(a), tag = k ? k.key : S.fold(a.name); if (seen[tag]) return; seen[tag] = 1; const o = { id: a.id, name: k ? k.name : a.name }; if (k) o.key = k.key; if (a.icon) o.icon = a.icon; out.push(o); });
-      const rank = a => { const i = KNOWN.findIndex(k => k.key === a.key); return i < 0 ? KNOWN.length : i; };
-      return this.order(out.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'tr')));
+      const had = {}, flat = raw.map(a => Object.assign({}, a, { name: brief(a.name) })); this.all = flat.filter(a => a.icon || a.met).sort(byName); this.live = flat.filter(a => a.id !== TV.browser && (a.met || isApp(a, raw))); // gizlenmiş olsa da uygulamadır
+      return flat.filter(a => this.shown(a, raw)).sort(byName).filter(a => { const k = tag(a.name) || a.id, twin = had[k]; had[k] = true; return !twin || this.pick[a.id] === true; })
+        .map(a => Object.assign({ id: a.id, name: a.name }, a.icon ? { icon: a.icon } : {}, a.id === TV.browser ? { kind: 'web' } : {}));
+    },
+    choose(id, on) { this.pick[id] = on; S.db.set('appPick', this.pick); return this.load(); },
+    /* Servis de bilsin: linki doğru uygulamada açar, ekranda ne olduğunu sorar. */
+    tell() { const l = this.live.map(a => ({ id: a.id, name: a.name })), s = JSON.stringify(l); if (this.told === s || !l.length) return; S.link.post('/ui/apps', { apps: l }).then(() => { this.told = s; }).catch(() => {}); },
+    /* TV'nin listede vermediği bir uygulama öne gelirse TV'ye tek tek sorulur ve kutusu eklenir. */
+    met(id) {
+      if (!this.all.length || PART.test(id) || UTIL.test(id) || this.extra.concat(this.all, this.list).some(a => a.id === id)) return false;
+      let i = null; try { i = window.tizen.application.getAppInfo(id); } catch (e) { /* TV bilgisini vermiyor */ } if (!i || !i.name) return false;
+      this.extra.push({ id, name: i.name, icon: i.iconPath || '', met: true }); S.db.set('appExtra', this.extra); this.load(); return true;
     },
     /* Son kullanılan başta. Telefondan açılanları servis bildirir. */
     use: S.db.get('appUse', {}),
-    order(l) { const t = a => this.use[a.key || a.id] || 0; return l.map((a, i) => [a, i]).sort((x, y) => t(y[0]) - t(x[0]) || x[1] - y[1]).map(x => x[0]); },
-    used(a, when) { const k = byId(a), id = a.key || (k ? k.key : a.id); if ((this.use[id] || 0) >= (when || Date.now())) return; this.use[id] = when || Date.now(); S.db.set('appUse', this.use); },
+    order(l) { const t = a => this.use[a.id] || 0; return l.map((a, i) => [a, i]).sort((x, y) => t(y[0]) - t(x[0]) || x[1] - y[1]).map(x => x[0]); },
+    used(a, when) { if ((this.use[a.id] || 0) >= (when || Date.now())) return; this.use[a.id] = when || Date.now(); S.db.set('appUse', this.use); },
     sort() { const l = this.order(this.list); if (l.some((a, i) => a !== this.list[i])) { this.list = l; S.db.set('apps', l); this.listeners.forEach(f => f()); } },
-    /* Klasör adına göre logo: önce TV'deki uygulamanınki, yoksa bizimki */
-    brand(name) {
-      const f = S.fold(name).replace(/[^a-z0-9+]/g, ''), own = BRAND.find(b => b[0] === f); if (own && own[1] && KNOWN.some(k => k.key === own[1])) return this.list.find(a => a.key === own[1]) || { key: own[1], name };
-      const app = f.length > 2 && this.list.find(a => a.icon && a.key !== 'xb' && S.fold(a.name).replace(/[^a-z0-9+]/g, '').startsWith(f)); return app || (own && own[2] ? { name, icon: 'logo/' + own[2] + '.jpg' } : null);
-    },
-    where(key) { const k = KNOWN.find(x => x.key === key); return k && k.on || ''; },
+    /* Adı tutan yüklü uygulama */
+    named(name) { const k = tag(name); return k && this.list.find(a => a.kind !== 'home' && tag(a.name) === k) || null; },
     /* w: kutunun rem genişliği. Köşeyi resmin kendisi yuvarlar: TV, kutunun yuvarlak köşesiyle tuvali kırpmıyor. */
     logo(a, w) {
-      const k = KNOWN.find(x => x.key === a.key), face = S.el('div', { class: 'face k-' + (k ? k.key : 'other') });
-      const draw = () => { if (k) face.innerHTML = '<svg viewBox="0 0 220 134" aria-hidden="true">' + k.art + '</svg>'; else face.appendChild(S.el('b', { text: a.name })); };
-      if (!a.icon || (k && k.drawn)) draw(); else this.real(a.icon).then(c => { if (!c) return draw(); const m = S.el('canvas'); m.width = c.width; m.height = c.height; round(m.getContext('2d'), c.width, c.height, 2.6 / (1.11 * (w || 18)) * c.width).drawImage(c, 0, 0); face.appendChild(m); });
-      return face;
+      const face = S.el('div', { class: 'face k-' + (a.kind ? 'own' : 'other') });
+      const put = c => { const m = S.el('canvas'); m.width = c.width; m.height = c.height; round(m.getContext('2d'), c.width, c.height, 2.6 / (1.11 * (w || 18)) * c.width).drawImage(c, 0, 0); face.textContent = ''; face.appendChild(m); };
+      const OWN = { home: 'tvhome', hdmi: 'hdmi', web: 'globe' }, plain = () => { if (OWN[a.kind]) face.appendChild(S.icon(OWN[a.kind])); else face.appendChild(S.el('b', { text: a.name })); };
+      /* TV'nin simgesi yoksa ya da boş Tizen simgesiyse adıyla mağazadan aranır; bulunana kadar adı yazar. */
+      const seek = () => { plain(); if (a.name && (!a.kind || a.own)) S.brands.find(a.name).then(b => (b ? this.real(b.icon) : null)).then(c => c && put(c)); };
+      if (a.icon) this.real(a.icon).then(c => (c ? put(c) : seek())); else seek(); return face;
     },
     /* TV'nin kendi simgeleri kare, kutularımız geniş: logonun simgedeki yerini bulur, kutuya sığdırır, zemini kenarından uzatır. */
     icons: {},
@@ -104,11 +86,57 @@
       })));
     }
   };
+  /* ---- HDMI'daki cihazlar (konsol, bilgisayar, kutu): TV hangi girişte bir şey takılı olduğunu söyler, adı TV'den ya da kullanıcıdan gelir. ---- */
+  S.plugs = {
+    all: S.db.get('plugs', {}), save() { S.db.set('plugs', this.all); },
+    ports() { const tz = window.tizen; return new Promise(ok => { try { tz.systeminfo.getPropertyValue('VIDEOSOURCE', v => { const on = Array.from(v.connected).filter(s => s.type === 'HDMI'); ok({ on, all: on.concat(Array.from(v.disconnected).filter(s => s.type === 'HDMI')) }); }, () => ok(null)); } catch (e) { ok(window.NVZ_HDMI || null); } }); },
+    async look() {
+      const p = await this.ports(); if (!p) return; const was = JSON.stringify(this.all);
+      p.on.forEach(s => { const a = this.all[s.number] = this.all[s.number] || {}, n = String(s.editName || '').trim(); if (n && !/^hdmi/i.test(n)) a.tv = n; }); if (JSON.stringify(this.all) !== was) this.save();
+    },
+    name(n) { const a = this.all[n] || {}; return a.name || a.tv || 'HDMI ' + n; },
+    tiles() { return Object.keys(this.all).filter(n => !this.all[n].off).map(n => Object.assign({ id: 'hdmi' + n, name: this.name(n), kind: 'hdmi', port: +n }, this.all[n].name || this.all[n].tv ? { own: 1 } : {})); },
+    set(n, part) { this.all[n] = Object.assign({}, this.all[n], part); this.save(); Apps.put(Apps.list.filter(a => !a.kind || a.kind === 'web')); }
+  };
+
+  /* ---- Adından logo: Apple'ın açık mağaza araması (hesap istemiyor). Yalnızca adı tam tutan, çok oylanmış uygulama alınır. Sonuç saklanır. ---- */
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const B = S.brands = {
+    kept: S.db.get('brands', {}), line: Promise.resolve(), busy: {},
+    /* Mağazadaki ad "MUBI: Stream Great Cinema", "TV+ Movies, Series & Live TV" gibi uzundur: başı tutuyorsa odur. */
+    fits(name, r) {
+      const words = s => S.fold(s).replace(/([\p{L}\p{N}])\+/gu, '$1 plus ').split(/[^\p{L}\p{N}]+/u).filter(Boolean), maker = words(r.sellerName || ''), bare = x => x.replace(/s$/, '');
+      const starts = (a, b) => a.length > 0 && a.every((x, i) => bare(x) === bare(b[i] || '')), n = words(name), t = words(r.trackName), rest = n.filter(x => !maker.includes(x));
+      return (r.userRatingCount || 0) >= 1000 && (starts(n, t) || (n.length > 1 && starts(n, t.slice(1))) || (rest.length < n.length && starts(rest, t))); // "Prime Video" ↔ "Amazon Prime Video"
+    },
+    known(name) { const h = this.kept[tag(name)]; return h && Date.now() - h.at < (h.icon ? 60 : 10) * 864e5 ? h : null; },
+    /* Klasör adı bir platform mu? Önce TV'deki uygulama, sonra daha önce bulunan logo. */
+    of(name) { const a = Apps.named(name), h = this.known(name); return a || (h && h.icon ? { id: 'b:' + tag(name), name: h.name, icon: h.icon } : null); },
+    /* Tür, konu ya da ülke adı olan klasörler hiç sorulmaz; uzun adlar da. */
+    ask(name) { return !S.hint(name) && !S.landCode(name) && !/\d{4}|18/.test(name) && name.trim().split(/\s+/).length < 4 && !this.known(name) && !Apps.named(name); },
+    async learn(names) { const l = names.filter(n => this.ask(n)); let got = false; for (const n of l) got = !!(await this.find(n)) || got; return got; },
+    find(name) {
+      const k = tag(name), h = this.known(name); if (h) return Promise.resolve(h.icon ? h : null); if (k.length < 2) return Promise.resolve(null); if (this.busy[k]) return this.busy[k];
+      const ask = async () => {
+        let hit = null; for (const land of Array.from(new Set([S.country || 'US', 'US']))) {
+          const r = await fetch('https://itunes.apple.com/search?entity=software&limit=8&country=' + land.toLowerCase() + '&term=' + encodeURIComponent(name)); if (!r.ok) throw new Error(r.status);
+          const l = ((await r.json()).results || []).filter(x => x.primaryGenreName !== 'Games' && this.fits(name, x)); hit = l.find(x => tag(x.trackName) === k) || l.find(x => x.primaryGenreName === 'Entertainment') || l[0]; await wait(300); if (hit) break;
+        }
+        this.kept[k] = hit ? { at: Date.now(), name: brief(hit.trackName), icon: hit.artworkUrl512 || hit.artworkUrl100 } : { at: Date.now() }; S.db.set('brands', this.kept); return hit ? this.kept[k] : null;
+      };
+      return this.busy[k] = this.line = this.line.then(ask).catch(e => { console.warn('Logo aranamadı', name, e); return null; }).then(x => { delete this.busy[k]; return x; });
+    }
+  };
+
   function round(g, w, h, r) { g.beginPath(); g.moveTo(r, 0); g.arcTo(w, 0, w, h, r); g.arcTo(w, h, 0, h, r); g.arcTo(0, h, 0, 0, r); g.arcTo(0, 0, w, 0, r); g.closePath(); g.clip(); return g; }
+  /* Tizen'in, uygulama simge vermediğinde koyduğu boş simge: 4x4 parlaklık özeti. */
+  const BLANK = [23, 93, 77, 23, 82, 134, 155, 79, 62, 132, 155, 61, 15, 70, 56, 16];
+  function blank(d, N) { const q = N / 4; let off = 0; for (let c = 0; c < 16; c++) { let s = 0; for (let y = 0; y < q; y++) for (let x = 0; x < q; x++) { const p = (((c >> 2) * q + y) * N + (c % 4) * q + x) * 4; s += (d[p] + d[p + 1] + d[p + 2]) / 3 * d[p + 3] / 255; } off += Math.abs(s / q / q - BLANK[c]); } return off < 16 * 7; }
   function fit(i) {
     const W = 384, H = 234, N = 96, sw = i.naturalWidth, sh = i.naturalHeight, small = S.el('canvas'), c = S.el('canvas'); small.width = small.height = N; c.width = W; c.height = H;
     const g = small.getContext('2d'), o = c.getContext('2d'); g.drawImage(i, 0, 0, N, N);
     const d = g.getImageData(0, 0, N, N).data, clear = d[(4 * N + 4) * 4 + 3] < 200, diff = (a, b) => Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) + Math.abs(d[a + 3] - d[b + 3]);
+    if (blank(d, N)) return null;
     let x0 = N, y0 = N, x1 = 0, y1 = 0;
     for (let y = 4; y < N - 5; y++) for (let x = 4; x < N - 5; x++) { const p = (y * N + x) * 4; if (diff(p, p + 4) > 70 || diff(p, p + N * 4) > 70) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } }
     if (x1 <= x0) { x0 = y0 = 0; x1 = y1 = N; }
@@ -127,32 +155,32 @@
   }
 
   /* ---- Yeni bölümler (TVmaze: ücretsiz, hesap istemiyor). Gün gün okunur, saklanır; her gün yalnızca yenisi alınır. ---- */
-  const API = 'https://api.tvmaze.com', KEY = {}; KNOWN.forEach(k => (k.web || []).forEach(w => { KEY[w] = k.key; }));
-  const GENRE = { Drama: 'Dram', Comedy: 'Komedi', Crime: 'Suç', Thriller: 'Gerilim', 'Science-Fiction': 'Bilim kurgu', Fantasy: 'Fantastik', Action: 'Aksiyon', Adventure: 'Macera', Mystery: 'Gizem', Romance: 'Romantik', Horror: 'Korku', History: 'Tarih', Family: 'Aile', Anime: 'Anime', Music: 'Müzik', Nature: 'Doğa', Food: 'Yemek', Travel: 'Gezi', Sports: 'Spor', War: 'Savaş', Medical: 'Hastane', Supernatural: 'Doğaüstü', Legal: 'Hukuk', Children: 'Çocuk', Western: 'Kovboy', Espionage: 'Casusluk' };
+  const API = 'https://api.tvmaze.com';
   const TYPE = { Scripted: 14, Documentary: 12, Animation: 10, Reality: 4, Variety: 0, 'Game Show': 0, 'Talk Show': -12, Sports: -45, News: -70, 'Panel Show': -10, 'Award Show': -10 };
-  const day = n => new Date(Date.now() + 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10), nap = ms => new Promise(r => setTimeout(r, ms));
+  const day = n => { const t = Date.now() - n * 864e5; return new Date(t - new Date(t).getTimezoneOffset() * 60e3).toISOString().slice(0, 10); }, nap = ms => new Promise(r => setTimeout(r, ms));
   const L = S.latest = {
-    days: S.db.get('lat.days', {}), art: S.db.get('lat.art', {}), at: S.db.get('lat.at', 0), top: {}, listeners: [],
+    days: S.db.get('lat.days', {}), tags: S.db.get('lat.tags', []), art: S.db.get('lat.art', {}), at: S.db.get('lat.at', 0), top: {}, listeners: [],
     on(f) { this.listeners.push(f); },
     async load() {
-      if (this.busy || Date.now() - this.at < 6 * 3600e3) return; this.busy = true;
+      if (this.busy) return; const want = Apps.list.filter(a => !a.kind).map(a => tag(a.name)); if (!want.length) return;
+      if (want.some(k => !this.tags.includes(k))) { this.days = {}; this.at = 0; } // yeni uygulama yüklenmiş: eski günlerde onun bölümleri tutulmamıştı
+      if (Date.now() - this.at < 6 * 3600e3) return; this.busy = true; this.want = new Set(want);
       try {
         for (let n = 0; n < 21; n++) {
-          const d = day(n), want = Apps.list.filter(a => a.key && KNOWN.find(k => k.key === a.key).web).map(a => a.key);
-          if (n > 9 && want.every(k => (this.top[k] || []).length > 4)) break;
+          const d = day(n), got = Object.values(this.top); if (n > 9 && got.length && got.every(l => l.length > 4)) break;
           if (this.days[d] && n > 1) continue;
           const r = await fetch(API + '/schedule/web?date=' + d); if (!r.ok) { if (r.status === 429) { await nap(6000); n--; } continue; }
           this.days[d] = (await r.json()).map(e => this.slim(e, d)).filter(Boolean);
           if (n % 3 === 2) this.build(); await nap(450);
         }
         Object.keys(this.days).forEach(d => { if (d < day(22)) delete this.days[d]; });
-        this.at = Date.now(); S.db.set('lat.days', this.days); S.db.set('lat.at', this.at);
+        this.at = Date.now(); S.db.set('lat.days', this.days); S.db.set('lat.at', this.at); this.tags = want; S.db.set('lat.tags', want);
       } catch (e) { console.warn('Yeni bölümler alınamadı', e); }
       this.busy = false; this.build(); this.warm();
     },
     slim(e, d) {
-      const s = e._embedded && e._embedded.show, k = s && s.webChannel && KEY[s.webChannel.name]; if (!k || !s.image) return null;
-      return { k, id: s.id, t: s.name, s: e.season, n: e.number, d, img: e.image ? e.image.original : '', po: s.image.original, w: (s.weight || 0) + (TYPE[s.type] || 0) + (s.language === 'Turkish' ? 40 : s.language === 'English' ? 8 : 0), g: (s.genres || []).slice(0, 2).map(x => GENRE[x]).filter(Boolean) };
+      const s = e._embedded && e._embedded.show, k = s && s.webChannel && tag(s.webChannel.name); if (!k || !s.image || !this.want.has(k)) return null;
+      return { k, id: s.id, t: s.name, s: e.season, n: e.number, d, img: e.image ? e.image.original : '', po: s.image.original, w: (s.weight || 0) + (TYPE[s.type] || 0) + (s.language === S.speech ? 40 : s.language === 'English' ? 8 : 0), g: (s.genres || []).slice(0, 2).filter(x => S.topic(x)) };
     },
     build() {
       const by = {}; Object.keys(this.days).sort().reverse().forEach(d => this.days[d].forEach(e => { const m = by[e.k] = by[e.k] || {}; if (!m[e.id]) m[e.id] = e; else if (!m[e.id].img && e.img) m[e.id].img = e.img; }));
@@ -175,10 +203,11 @@
       return names[e.v] || e.t;
     },
     async warm() { for (let i = 0; i < 3; i++) for (const k in this.top) if (this.top[k][i] && this.art[this.top[k][i].id] === undefined) { await this.picture(this.top[k][i]); await nap(600); } },
-    of(key) {
-      const mine = key === 'yt' ? S.link.links.filter(l => l.kind === 'youtube').map(l => (l.url.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/) || [])[1]).filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 2).map(v => ({ id: 'y' + v, v, t: 'YouTube videosu', bg: 'https://i.ytimg.com/vi/' + v + '/maxresdefault.jpg', po: 'https://i.ytimg.com/vi/' + v + '/hqdefault.jpg', g: [] })) : [];
-      return mine.concat(this.top[key] || []).slice(0, 6);
+    of(a) {
+      const mine = tag(a.name) === 'youtube' ? S.link.links.filter(l => l.kind === 'youtube').map(l => (l.url.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/) || [])[1]).filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 2).map(v => ({ id: 'y' + v, v, t: 'YouTube', bg: 'https://i.ytimg.com/vi/' + v + '/maxresdefault.jpg', po: 'https://i.ytimg.com/vi/' + v + '/hqdefault.jpg', g: [] })) : [];
+      return mine.concat(this.top[tag(a.name)] || []).slice(0, 6);
     }
   };
+  if (!Apps.list.length) Apps.list = [{ id: TV.home, name: S.t('TV home screen'), kind: 'home' }]; // ilk açılış: gerisi birkaç saniye içinde TV'den gelir
   L.build();
 })();

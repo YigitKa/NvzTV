@@ -30,15 +30,59 @@ S.time = function (ms) {
 /* TMDB görselini ekranda duracağı boyda iste: TV büyük görseli çözerken takılıyor. w342 afiş, w500 büyük afiş, w780 kart, w1280 tam ekran. */
 S.pic = (u, size) => String(u || '').replace(/(image\.tmdb\.org\/t\/p\/)[^/]+\//, '$1' + size + '/');
 
-S.fold = s => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+S.fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
 
 S.db = {
   get(key, fallback) { try { const v = localStorage.getItem('sa.' + key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
   set(key, value) { try { localStorage.setItem('sa.' + key, JSON.stringify(value)); } catch (e) { console.warn('Kayıt dolu', e); } }
 };
 
-S.prefs = Object.assign({ fx: 'auto', subLang: 'tur', audioLang: '', subSize: 1, subPos: 1, home: 'on', night: 'auto' }, S.db.get('prefs', {}));
-S.setPref = (k, v) => { S.prefs[k] = v; S.db.set('prefs', S.prefs); };
+S.prefs = Object.assign({ fx: 'auto', lang: 'auto', subSize: 1, subPos: 1, home: 'on', night: 'auto' }, S.db.get('prefs', {}));
+S.setPref = (k, v) => { S.prefs[k] = v; S.db.set('prefs', Object.assign(S.db.get('prefs', {}), { [k]: v })); }; // yalnızca seçilen saklanır, gerisi varsayılanı izler
+
+/* ---- Dil ----
+   Metinler kodda İngilizce durur, lang/*.json onları çevirir (build.js hepsini lang.js'e toplar). Çevirisi olmayan metin İngilizce kalır.
+   Dil TV'nin menü dilinden gelir, Ayarlar'dan değiştirilebilir. */
+S.LANGS = window.NVZ_LANG || { en: { name: 'English', locale: 'en-GB', words: {}, texts: {} } };
+(() => {
+  const nav = (window.navigator && navigator.language) || 'en-GB', tv = nav.toLowerCase().split('-')[0], own = S.prefs.lang;
+  S.tvLang = S.LANGS[tv] ? tv : 'en'; S.lang = S.LANGS[own] ? own : S.tvLang; const L = S.LANGS[S.lang];
+  S.locale = tv === S.lang ? nav : L.locale; S.texts = L.texts || {};
+  /* Ülke: hava durumunun yeri, yoksa TV'nin dil ayarındaki ülke. Kanal klasörleri, logolar ve yerli yapımlar buna göre. */
+  const region = l => { try { return new Intl.Locale(l).maximize().region || ''; } catch (e) { return (/-([A-Z]{2})\b/.exec(l) || [])[1] || ''; } };
+  Object.defineProperty(S, 'country', { get: () => (S.weather && S.weather.spot && S.weather.spot.cc) || region(nav) });
+  S.tongue = cc => { try { return new Intl.Locale('und-' + cc).maximize().language; } catch (e) { return ''; } }; // ülkede konuşulan dil: AT → de
+  /* Yayınların kullandığı eski üç harfli kodlar (ISO 639-2/B) */
+  const OLD = { alb: 'sq', arm: 'hy', baq: 'eu', bur: 'my', chi: 'zh', cze: 'cs', dut: 'nl', fre: 'fr', geo: 'ka', ger: 'de', gre: 'el', ice: 'is', mac: 'mk', may: 'ms', per: 'fa', rum: 'ro', scc: 'sr', scr: 'hr', slo: 'sk', wel: 'cy' };
+  const names = (l, type) => { try { return new Intl.DisplayNames([l], { type }); } catch (e) { return null; } }, show = names(S.lang, 'language'), plain = names('en', 'language'), lands = names(S.lang, 'region');
+  let words = null; const spelled = w => { if (!words) { words = {}; const abc = 'abcdefghijklmnopqrstuvwxyz'; if (plain) for (const a of abc) for (const b of abc) try { const n = plain.of(a + b); if (n && n !== a + b) words[n.toLowerCase()] = words[n.toLowerCase()] || a + b; } catch (e) { /* böyle dil yok */ } } return words[w] || ''; };
+  /* "tur", "tr-TR", "ger", "English" → tr, tr, de, en. Anlaşılmazsa boş. */
+  S.langCode = code => { const c = String(code || '').trim().toLowerCase().split(/[-_]/)[0]; if (!c || /^(und|mul|zxx|mis)$/.test(c)) return ''; if (c.length > 3) return spelled(c); if (!/^[a-z]{2,3}$/.test(c)) return ''; try { return new Intl.Locale(OLD[c] || c).language; } catch (e) { return OLD[c] || c; } };
+  S.langName = code => { const c = S.langCode(code); if (!c || !show) return c.toUpperCase(); try { const n = show.of(c); return n && n !== c ? S.up(n.charAt(0)) + n.slice(1) : ''; } catch (e) { return ''; } };
+  S.sameLang = (a, b) => !!S.langCode(a) && S.langCode(a) === S.langCode(b);
+  S.landName = cc => { try { const n = lands && lands.of(cc); return n && n !== cc ? n : ''; } catch (e) { return ''; } };
+  S.speech = (() => { try { return plain.of(S.lang); } catch (e) { return 'English'; } })(); // arayüz dilinin İngilizce adı
+})();
+if (S.prefs.subLang === undefined) S.prefs.subLang = S.lang; // kendiliğinden açılan altyazı: ekranın dilinde
+S.up = s => s.toLocaleUpperCase(S.lang); S.low = s => s.toLocaleLowerCase(S.lang);
+/* t('{n} left', { n }) ; aynı İngilizce metnin iki anlamı varsa: t('Open|verb') */
+S.t = (text, vars) => { const s = S.texts[text] || text.replace(/\|\w+$/, ''); return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : vars[k])) : s; };
+S.n = (n, one, many, vars) => S.t(n === 1 ? one : many, Object.assign({ n: S.num(n) }, vars));
+S.num = (n, digits) => n.toLocaleString(S.locale, digits ? { minimumFractionDigits: digits } : undefined);
+S.hm = (t, zone) => new Date(t).toLocaleTimeString(S.locale, Object.assign({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, zone ? { timeZone: zone } : {}));
+S.date = (t, o) => new Date(t).toLocaleDateString(S.locale, o);
+
+/* Kategori ve tür adları: sağlayıcılar aynı şeyi "SPOR", "Sports", "TR | SPOR HD" diye yazar. Tanınan sözcükler de dil dosyalarındadır ("words"). */
+(() => {
+  const all = {}, tail = []; Object.keys(S.LANGS).forEach(l => { const w = S.LANGS[l].words || {}; Object.keys(w).forEach(k => { if (k === '_') tail.push(w[k]); else (all[k] = all[k] || []).push(w[k]); }); });
+  const end = tail.length ? '(?:\\s+(?:' + tail.join('|') + '))?' : '', keys = Object.keys(all);
+  S.rules = keys.map(k => [k, '^(?:' + all[k].join('|') + ')' + end + '$']); const whole = S.rules.map(([k, r]) => [k, new RegExp(r, 'u')]), part = keys.map(k => [k, new RegExp('(?:^|[^\\p{L}\\p{N}])(?:' + all[k].join('|') + ')(?![\\p{L}])', 'u')]);
+  const tidy = s => S.fold(s).replace(/[–_]/g, '-').trim();
+  S.topic = s => { const f = tidy(s), hit = whole.find(x => x[1].test(f)); return hit ? hit[0] : ''; }; // adın tamamı bir konuysa
+  S.hint = (s, first) => { const f = tidy(s); let at = 1e9, k = ''; part.forEach(x => { const m = x[1].exec(f); if (m && m.index < at) { at = m.index; k = x[0]; } }); return first && at ? '' : k; }; // içinde geçiyorsa; first: adın başındaysa
+  S.genre = g => { const k = S.topic(String(g).split('&')[0]); return k ? S.t(k) : g; };
+  S.genres = l => Array.from(new Set(String(l || '').split(/[,/]\s*/).filter(Boolean).map(S.genre))).join(', ');
+})();
 
 /* Favoriler, son izlenenler ve kalınan yer */
 S.lib = {
@@ -104,8 +148,3 @@ S.toast = function (text, ms) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.className = ''; }, ms || 4000);
 };
-
-const LANGS = { tur: 'Türkçe', tr: 'Türkçe', turkish: 'Türkçe', eng: 'İngilizce', en: 'İngilizce', english: 'İngilizce', ger: 'Almanca', deu: 'Almanca', de: 'Almanca', fre: 'Fransızca', fra: 'Fransızca', fr: 'Fransızca', spa: 'İspanyolca', es: 'İspanyolca', ita: 'İtalyanca', it: 'İtalyanca', rus: 'Rusça', ru: 'Rusça', ara: 'Arapça', ar: 'Arapça', por: 'Portekizce', pt: 'Portekizce', jpn: 'Japonca', ja: 'Japonca', kor: 'Korece', ko: 'Korece', dut: 'Felemenkçe', nld: 'Felemenkçe', nl: 'Felemenkçe', gre: 'Yunanca', ell: 'Yunanca', el: 'Yunanca', kur: 'Kürtçe', ku: 'Kürtçe', aze: 'Azerice', az: 'Azerice', hun: 'Macarca', hu: 'Macarca', pol: 'Lehçe', pl: 'Lehçe', rum: 'Rumence', ron: 'Rumence', ro: 'Rumence', bul: 'Bulgarca', bg: 'Bulgarca', swe: 'İsveççe', sv: 'İsveççe', nor: 'Norveççe', nob: 'Norveççe', no: 'Norveççe', dan: 'Danca', da: 'Danca', fin: 'Fince', fi: 'Fince', cze: 'Çekçe', ces: 'Çekçe', cs: 'Çekçe', ukr: 'Ukraynaca', uk: 'Ukraynaca', chi: 'Çince', zho: 'Çince', zh: 'Çince', hin: 'Hintçe', hi: 'Hintçe', heb: 'İbranice', he: 'İbranice', per: 'Farsça', fas: 'Farsça', fa: 'Farsça', may: 'Malayca', msa: 'Malayca', alb: 'Arnavutça', sqi: 'Arnavutça', slo: 'Slovakça', slk: 'Slovakça', ice: 'İzlandaca', geo: 'Gürcüce', arm: 'Ermenice', baq: 'Baskça', mac: 'Makedonca', scc: 'Sırpça', scr: 'Hırvatça' };
-let NAMES; try { NAMES = new Intl.DisplayNames(['tr'], { type: 'language' }); } catch (e) { /* eski motor */ }
-S.langName = code => { const c = String(code || '').toLowerCase().split('-')[0]; if (LANGS[c] || !NAMES || !/^[a-z]{2,3}$/.test(c) || /^(und|mul|zxx|mis)$/.test(c)) return LANGS[c] || ''; try { const n = NAMES.of(c); return n && n !== c ? n.charAt(0).toLocaleUpperCase('tr') + n.slice(1) : ''; } catch (e) { return ''; } };
-S.sameLang = (a, b) => !!S.langName(a) && S.langName(a) === S.langName(b);

@@ -8,7 +8,7 @@ dev/tv/.k
 dev/tv/insp.txt
 dev/state.json
 
-# Başkalarına ait simge ve logolar (README: "Logolar")
+# Başkalarına ait simge ve logolar
 tv/logo/*.jpg
 dev/simge/
 

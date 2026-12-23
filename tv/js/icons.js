@@ -60,11 +60,14 @@
     back: '<path d="M9.5 4.5L4 10l5.5 5.5M4 10h10.5a5 5 0 0 1 0 10H9"/>',
     home: '<path d="M3.5 11.3L12 4l8.5 7.3M5.7 9.5V18a2 2 0 0 0 2 2h8.600a2 2 0 0 0 2-2V9.5M10 20v-5.5h4V20"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.7"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/>',
+    tvhome: '<rect x="2" y="3.5" width="20" height="14" rx="2.6"/><path d="M8 21h8M8.400 11.200L12 8l3.600 3.200M9.400 10.600v3.400h5.200v-3.400"/>',
+    hdmi: '<path d="M4 7h16a1.500 1.500 0 0 1 1.500 1.500v4.300L18.500 17h-13l-3-4.200V8.500A1.500 1.500 0 0 1 4 7zM7.500 11v1.500M12 11v1.500M16.500 11v1.500"/>',
+    apps2: '<rect x="3.500" y="3.500" width="7" height="7" rx="2"/><rect x="13.500" y="3.500" width="7" height="7" rx="2"/><rect x="3.500" y="13.500" width="7" height="7" rx="2"/><path d="M17 14v6M14 17h6"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.1"/>'
   };
   S.ICONS = I;
   S.icon = (name, cls) => { const s = S.el('span', { class: 'ic' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (I[name] || I.info) + '</svg>'; return s; };
-  /* Kategori adından simge: IPTV listelerinde adlar serbest yazılır. */
-  const CAT = [[/spor|sport|futbol|mac|lig/, 'ball'], [/haber|news/, 'news'], [/cocuk|kid|cizgi|animasyon/, 'kid'], [/muzik|music|radyo/, 'music'], [/belgesel|doc|doga/, 'leaf'], [/sinema|film|movie|vod/, 'vod'], [/dizi|series/, 'series'], [/yerel|bolge|sehir/, 'pin'], [/yabanci|avrupa|dunya|world|\b(de|uk|us|fr|it|az|en)\b/, 'globe'], [/yeni|new|son eklenen/, 'glass']];
-  S.catIcon = (name, other) => { const f = S.fold(name), hit = CAT.find(c => c[0].test(f)); return hit ? hit[1] : other || 'live'; };
+  /* Kategori adından simge: konuyu S.hint tanır (sözcükler dil dosyalarında). */
+  const ART = { Sports: 'ball', News: 'news', Kids: 'kid', Animation: 'kid', Anime: 'kid', Music: 'music', Radio: 'music', Documentary: 'leaf', Nature: 'leaf', Cinema: 'vod', 'TV movies': 'vod', Series: 'series', Local: 'pin', New: 'glass' };
+  S.catIcon = (name, other) => ART[S.hint(name)] || other || 'live';
 })();

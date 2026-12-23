@@ -6,9 +6,26 @@ const root = __dirname, tv = path.join(root, 'tv');
 function phone() {
   const S = { el() {}, fold: String }; new Function('S', fs.readFileSync(path.join(tv, 'js', 'icons.js'), 'utf8'))(S);
   const svg = n => { if (!S.ICONS[n]) throw new Error('Simge yok: ' + n); return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + S.ICONS[n] + '</svg>'; };
-  const html = fs.readFileSync(path.join(root, 'phone', 'index.html'), 'utf8').replace(/\{\{(\w+)\}\}/g, (m, n) => svg(n));
-  fs.writeFileSync(path.join(tv, 'service', 'phone-page.js'), "'use strict';\n// build.js üretir; phone/index.html dosyasını düzenle.\nmodule.exports = " + JSON.stringify(html) + ';\n');
+  const src = fs.readFileSync(path.join(root, 'phone', 'index.html'), 'utf8'), all = langs(), pages = {};
+  Object.keys(all).forEach(l => {
+    const own = pick(all[l].texts, src), fill = { lang: l, locale: all[l].locale, texts: JSON.stringify(own).replace(/<\//g, '<\\/') };
+    pages[l] = src.replace(/\[\[([^[\]]+)\]\]/g, (m, t) => all[l].texts[t] || t).replace(/\{\{(\w+)\}\}/g, (m, n) => (fill[n] !== undefined ? fill[n] : svg(n)));
+  });
+  write('service/phone-page.js', 'module.exports = ', pages, 'phone/index.html ya da lang/*.json');
 }
+/* Diller: lang/*.json. TV ekranı hepsini (js/lang.js), servis yalnızca kendi metinlerini (service/lang.js), telefon sayfası da kendininkileri taşır. */
+function langs() {
+  const all = {}; fs.readdirSync(path.join(root, 'lang')).filter(f => f.endsWith('.json')).sort((a, b) => (b === 'en.json') - (a === 'en.json') || a.localeCompare(b)).forEach(f => { all[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(root, 'lang', f), 'utf8')); });
+  return all;
+}
+const pick = (texts, src) => Object.fromEntries(Object.entries(texts).filter(([k]) => src.includes(k)));
+function write(file, head, data, from) { fs.writeFileSync(path.join(tv, ...file.split('/')), "'use strict';\n// build.js üretir; " + from + ' dosyasını düzenle.\n' + head + JSON.stringify(data) + ';\n'); }
+function words() {
+  const all = langs(), src = fs.readFileSync(path.join(tv, 'service', 'index.js'), 'utf8');
+  write('js/lang.js', 'window.NVZ_LANG = ', all, 'lang/*.json');
+  write('service/lang.js', 'module.exports = ', Object.fromEntries(Object.keys(all).map(l => [l, pick(all[l].texts, src)])), 'lang/*.json');
+}
+const make = () => { words(); phone(); };
 function files(dir, base) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(d => d.isDirectory() ? files(path.join(dir, d.name), base + d.name + '/') : [base + d.name]);
 }
@@ -28,9 +45,9 @@ function zip(out) {
   fs.writeFileSync(out, Buffer.concat([...parts, dir, e]));
   return names;
 }
-module.exports = { phone };
+module.exports = { make, langs };
 if (require.main === module) {
-  phone();
+  make();
   const out = path.join(root, 'dist', 'NvzTV.wgt'), names = zip(out);
   console.log('Hazır: dist/NvzTV.wgt (' + names.length + ' dosya, ' + Math.round(fs.statSync(out).size / 1024) + ' KB, imzasız)');
 }

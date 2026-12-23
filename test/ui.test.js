@@ -1,9 +1,13 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), vm = require('vm');
-const ctx = vm.createContext({ console, TextDecoder, Uint8Array, ArrayBuffer, DataView, AbortController, URL, Intl, URLSearchParams, setTimeout, clearTimeout, localStorage: { getItem: () => null, setItem() {} }, document: { head: { appendChild() {} }, createElement: tag => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, appendChild() {}, classList: { add() {} } }) } });
-ctx.window = ctx;
-for (const f of ['util', 'source', 'subs', 'icons', 'apps', 'logos']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js', f + '.js'), 'utf8'), ctx);
-const { S } = ctx;
+require('../build.js').make();
+/* Ekranın kodunu verilen dildeki bir TV'de çalıştırır */
+const FILES = ['lang', 'util', 'source', 'subs', 'icons', 'weather', 'apps', 'logos'];
+function tv(language, more) {
+  const kept = {}, c = vm.createContext(Object.assign({ console, TextDecoder, Uint8Array, ArrayBuffer, DataView, AbortController, URL, Intl, URLSearchParams, setTimeout, clearTimeout, navigator: { language }, localStorage: { getItem: k => (k in kept ? kept[k] : null), setItem(k, v) { kept[k] = v; } }, document: { head: { appendChild() {} }, createElement: tag => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, appendChild() {}, classList: { add() {} } }) } }, more));
+  c.window = c; for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js', f + '.js'), 'utf8'), c); c.S.kept = kept; c.S.ctx = c; return c.S;
+}
+const S = tv('tr-TR'), ctx = S.ctx, plain = x => JSON.parse(JSON.stringify(x));
 
 test('M3U: parçalı okuma, tür ayırma, bölümleri diziye toplama', () => {
   const text = '#EXTM3U\r\n#EXTINF:-1 tvg-id="a" tvg-logo="http://l/1.png" group-title="Ulusal, HD",Kanal 1, HD\r\nhttp://s/1.ts\n#EXTINF:-1 group-title="Film",Bir Film (2020)\nhttp://s/movie/u/p/2.mkv\n#EXTINF:-1 group-title="Dizi",Bir Dizi S01 E02\nhttp://s/series/u/p/4.mp4\n#EXTINF:-1 group-title="Dizi",Bir Dizi S01E01 - Başlangıç\nhttp://s/series/u/p/3.mp4\n#EXTINF:-1,Grupsuz\n#EXTGRP:Yerel\nhttp://s/9';
@@ -31,20 +35,39 @@ test('ekranların kullandığı her simge var', () => {
   for (const re of [/S\.icon\('(\w+)'/g, /\bact\('(\w+)', '/g, /\bicon: '(\w+)'/g, /V\.(?:head|row)\('(\w+)'/g, /\bgo\('[^']*', '(\w+)'/g, /flash\('(\w+)'/g]) for (const m of src.matchAll(re)) used.add(m[1]);
   assert.ok(used.size > 25); for (const n of used) assert.ok(S.ICONS[n], 'simge yok: ' + n);
 });
-test('TV uygulama listesi: tanır, sıralar, tekrarı ve bilinmeyeni ayırır', () => {
-  const l = S.apps.tidy([{ id: 'x.Bilinmeyen', name: 'Benim Uygulamam', icon: '/a.png' }, { id: '3201907018807', name: 'Netflix' }, { id: '9Ur5IzDKqV.TizenYouTube', name: 'YouTube' }, { id: '111299001912', name: 'YouTube' }, { id: 'org.tizen.browser', name: 'Internet' }, { id: '3201606009684', name: 'Spotify - Music and Podcasts' }]);
-  assert.deepEqual(l.map(a => a.name), ['YouTube', 'Netflix', 'Spotify', 'İnternet', 'Benim Uygulamam']);
-  assert.equal(l[0].id, '9Ur5IzDKqV.TizenYouTube'); assert.equal(l[4].icon, '/a.png'); assert.equal(l[4].key, undefined);
+/* Bir TV'nin verdiği biçimde liste: gerçek uygulamalar, sistem parçaları, başkasının simgesini gösterenler. Adlar uydurma. */
+const opt = (id, name, icon) => ({ id, name, icon: icon === undefined ? '/opt/usr/apps/' + id.split('.')[0] + '/shared/res/' + id.split('.').pop() + '.png' : icon });
+const RAW = [opt('Ab12Cd34Ef.FilmEvi', 'Film Evi - Movies and More'), opt('Zz98Yy76Xx.Muzik', 'Müzik Kutusu'), opt('org.tizen.browser', 'Internet', '/usr/apps/org.tizen.browser/shared/res/web.png'), opt('org.tizen.dizi-app', 'Dizi+', '/opt/usr/apps/org.tizen.dizi-app/shared/res/dizi.png'),
+  opt('org.tizen.dizi-app.eklenti', 'Dizi', '/opt/usr/apps/org.tizen.dizi-app/shared/res/dizi2.png'), opt('com.samsung.tv.voice', 'voice application'), opt('com.samsung.tv.Ambient', 'AmbientFTE'), opt('org.tizen.nudge', 'NudgeService'), opt('com.samsung.tv.CSParca', 'CSParca'), opt('com.samsung.tv.bos', 'Boş', ''),
+  opt('org.tizen.gomulu', 'Gömülü Parça', '/usr/apps/org.tizen.gomulu/shared/res/g.png'), opt('com.samsung.tv.a', 'Parça A', '/opt/usr/apps/com.samsung.tv.a/res/images.png'), opt('com.samsung.tv.b', 'Parça B', '/opt/usr/apps/com.samsung.tv.b/res/images.png'), opt('com.samsung.tv.c', 'Parça C', '/opt/usr/apps/com.samsung.tv.c/res/images.png'),
+  opt('Kk11Ll22Mm.Odunc', 'Ödünç Simge', '/opt/usr/apps/com.samsung.tv.a/res/x.png'), opt('Qq11Ww22Ee.emanual', 'e-Manual'), opt('1001ePop.x', 'Mağaza Tanıtımı')];
+test('uygulamalar: liste TV’den gelir, sistem parçaları elenir, ad kısalır, ikiz bir kez görünür', () => {
+  const l = plain(S.apps.tidy(RAW)); assert.deepEqual(l.map(a => a.name), ['Dizi', 'Film Evi', 'Internet', 'Müzik Kutusu']);
+  assert.equal(l.find(a => a.id === 'org.tizen.browser').kind, 'web'); assert.equal(l.filter(a => /^Dizi/.test(a.name)).length, 1);
+  assert.ok(!S.apps.live.some(a => a.id === 'org.tizen.browser'), 'tarayıcı servise uygulama diye bildirilmez'); assert.ok(S.apps.all.some(a => a.name === 'Parça A') && !S.apps.all.some(a => a.name === 'Boş'), 'Ayarlar’da simgesi olan her şey durur');
 });
-test('yeni bölümler: uygulamaya göre ayırır, yapımı bir kez gösterir, haberi ve sporu geriye atar', () => {
-  const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), L = S.latest;
-  const ep = (id, name, type, weight, number, channel) => ({ season: 1, number, image: null, _embedded: { show: { id, name, type, weight, language: 'English', genres: ['Drama', 'Yok'], image: { original: 'http://p/' + id }, webChannel: { name: channel || 'Netflix' } } } });
-  L.days = { [day(0)]: [ep(1, 'Dizi', 'Scripted', 90, 2), ep(2, 'Güreş', 'Sports', 99, 1), ep(4, 'Başka', 'Scripted', 50, 1, 'Bilinmeyen Kanal')].map(e => L.slim(e, day(0))).filter(Boolean), [day(1)]: [ep(1, 'Dizi', 'Scripted', 90, 1), ep(3, 'Belgesel', 'Documentary', 70, 1)].map(e => L.slim(e, day(1))) };
-  L.build(); assert.deepEqual(L.top.nf.map(e => e.t), ['Dizi', 'Belgesel', 'Güreş']); assert.equal(L.top.nf[0].n, 2); assert.deepEqual(L.top.nf[0].g, ['Dram']); assert.deepEqual(Object.keys(L.top), ['nf']);
+test('uygulamalar: kullanıcının gösterdiği ve gizlediği, kuraldan önce gelir', () => {
+  try { S.apps.pick = { 'com.samsung.tv.voice': true, 'Ab12Cd34Ef.FilmEvi': false }; assert.deepEqual(plain(S.apps.tidy(RAW).map(a => a.name)), ['Dizi', 'Internet', 'Müzik Kutusu', 'voice application']); assert.ok(S.apps.live.some(a => a.name === 'Film Evi'), 'gizlenen uygulama yine tanınır'); } finally { S.apps.pick = {}; }
 });
-test('TV uygulama listesi: gizli sistem parçalarını eler, doğru tarayıcıyı seçer', () => {
-  const l = S.apps.tidy([['com.samsung.tv.knox-browser', 'Internet'], ['org.tizen.primevideo-dummy', 'Prime Video'], ['org.tizen.AgingApp', 'AgingApp'], ['capi-bnr-tv', 'bnr-service'], ['2022ePop01.SmartTV', '2022.SmartTV.Pontus'], ['g0l3ad0res.emanual', 'e-Manual'], ['com.samsung.tv.cobalt-ytkids', 'YoutubeKids'], ['org.tizen.browser', 'Internet'], ['org.tizen.primevideo', 'Prime Video'], ['org.tizen.netflix-app', 'Netflix'], ['com.samsung.tv.aria-video', 'Apple TV'], ['Prfhsb8Tp7.tvplusProd', 'TV+'], ['nM4d8Ol9Q7.beINCONNECTTR', 'beIN CONNECT']].map(([id, name]) => ({ id, name })));
-  assert.deepEqual(l.map(a => a.id), ['org.tizen.netflix-app', 'org.tizen.primevideo', 'com.samsung.tv.aria-video', 'org.tizen.browser', 'nM4d8Ol9Q7.beINCONNECTTR', 'Prfhsb8Tp7.tvplusProd']);
+test('uygulamalar: kodda uygulama adı ya da kimliği yok, yalnızca TV’nin kendi iki parçası var', () => {
+  const src = ['tv/js', 'tv/service'].flatMap(d => fs.readdirSync(path.join(__dirname, '..', d)).filter(f => f.endsWith('.js') && !['nevzat.js', 'phone-page.js'].includes(f)).map(f => [f, fs.readFileSync(path.join(__dirname, '..', d, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')]));
+  for (const [f, s] of src) { assert.doesNotMatch(s, /\b(netflix|disney|exxen|tabii|mubi|xbox|spotify|bein|primevideo)/i, f); assert.doesNotMatch(s, /['"](32\d{11}|11\d{9,10})['"]/, f); assert.doesNotMatch(s, /\b(Ankara|Türkiye'de|Istanbul)\b/, f); }
+});
+test('yeni bölümler: yüklü uygulamaya göre ayırır, yapımı bir kez gösterir, haberi ve sporu geriye atar', () => {
+  const L = S.latest, was = L.days, ep = (id, ch, type, d, more) => Object.assign({ season: 1, number: id, image: null, _embedded: { show: { id, name: 'Yapım ' + id, type, language: 'English', weight: 50, genres: ['Drama', 'Uydurma'], image: { original: 'p' + id }, webChannel: { name: ch } } } }, more);
+  L.want = new Set(['filmevi', 'dizi']); const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  try {
+    L.days = { [d(1)]: [ep(1, 'Film Evi', 'News'), ep(2, 'Film Evi', 'Scripted'), ep(3, 'Dizi+', 'Scripted'), ep(4, 'Yüklü Değil', 'Scripted')].map(e => L.slim(e, d(1))).filter(Boolean), [d(2)]: [L.slim(ep(2, 'Film Evi', 'Scripted'), d(2))] }; L.build();
+    assert.deepEqual(plain(L.of({ name: 'Film Evi' }).map(e => e.id)), [2, 1]); assert.deepEqual(plain(L.of({ name: 'Dizi+' }).map(e => e.id)), [3]); assert.equal(L.of({ name: 'Yüklü Değil' }).length, 0); assert.deepEqual(plain(L.of({ name: 'Dizi' })[0].g), ['Drama']);
+  } finally { L.days = was; L.build(); }
+});
+test('HDMI: adı TV’den ya da kullanıcıdan gelir, kaldırılan geri getirilebilir', async () => {
+  const P = S.plugs; ctx.NVZ_HDMI = { on: [{ type: 'HDMI', number: 2, editName: 'Konsol' }, { type: 'HDMI', number: 4, editName: 'HDMI4' }], all: [] };
+  try {
+    await P.look(); assert.deepEqual(plain(P.tiles().map(t => [t.id, t.name, !!t.own])), [['hdmi2', 'Konsol', true], ['hdmi4', 'HDMI 4', false]]);
+    P.set(4, { name: 'Oyun Kutusu' }); assert.equal(P.name(4), 'Oyun Kutusu'); assert.ok(S.apps.list.some(a => a.id === 'hdmi4' && a.kind === 'hdmi')); P.set(2, { off: true }); assert.ok(!P.tiles().some(t => t.id === 'hdmi2')); await P.look(); assert.ok(!P.tiles().some(t => t.id === 'hdmi2'), 'takılı görünmesi geri getirmez');
+    P.set(2, { off: false }); assert.equal(P.tiles().length, 2);
+  } finally { P.all = {}; delete ctx.NVZ_HDMI; S.apps.list = []; }
 });
 test('altyazı: TV’nin gönderdiği boş baytlar ekrana çıkmaz', () => {
   assert.equal(S.cleanSub('The colossus of Rhodes\r<br>and it is here\r\u0000'), 'The colossus of Rhodes\nand it is here');
@@ -59,11 +82,8 @@ test('MKV: altyazı ve ses dillerini dosyanın başından okur', () => {
   assert.equal(S.mkvTracks(new Uint8Array(Buffer.from('mp4 dosyası'))).subs.length, 0);
 });
 test('uygulama sırası: son kullanılan başta, kullanılmayanlar yerinde kalır', () => {
-  const raw = [{ id: 'nM4d8Ol9Q7.beINCONNECTTR', name: 'beIN' }, { id: 'org.tizen.netflix-app', name: 'Netflix' }, { id: '9Ur5IzDKqV.TizenYouTube', name: 'YouTube' }, { id: 'org.tizen.browser', name: 'Internet' }], names = () => S.apps.tidy(raw).map(a => a.name);
-  assert.deepEqual(names(), ['YouTube', 'Netflix', 'İnternet', 'beIN']);
-  S.apps.used({ id: 'nM4d8Ol9Q7.beINCONNECTTR' }, 100); S.apps.used({ id: '3201907018807' }, 200); // servis Netflix'i mağaza kimliğiyle bildirir
-  assert.deepEqual(names(), ['Netflix', 'beIN', 'YouTube', 'İnternet']);
-  S.apps.used({ id: 'nM4d8Ol9Q7.beINCONNECTTR' }, 150); assert.deepEqual(names()[0], 'Netflix'); S.apps.use = {};
+  const l = [{ id: 'a' }, { id: 'b' }, { id: 'c' }], ids = () => plain(S.apps.order(l).map(a => a.id)); assert.deepEqual(ids(), ['a', 'b', 'c']);
+  S.apps.used({ id: 'c' }, 100); S.apps.used({ id: 'b' }, 200); assert.deepEqual(ids(), ['b', 'c', 'a']); S.apps.used({ id: 'b' }, 150); assert.equal(S.apps.use.b, 200, 'eski haber yenisini ezmez'); S.apps.use = {};
 });
 test('açılış: Nevzat yana bakarak başlar, önden bakar, sonunda ekran boş kalır', () => {
   for (const f of ['cat', 'splash']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/' + f + '.js'), 'utf8'), ctx); const p = S.splash.pose, end = p(S.splash.END);
@@ -75,13 +95,12 @@ test('açılış modeli: köşe ve renk sayıları tutuyor', () => {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/nevzat.js'), 'utf8'), ctx); const d = S.nevzat, n = d.parts.reduce((a, b) => a + b, 0);
   assert.equal(d.parts.length, 11); assert.equal(Buffer.from(d.pos, 'base64').length, n * 12); assert.equal(Buffer.from(d.col, 'base64').length, n * 3 * d.poses);
 });
-test('listede olmayan Xbox bir kez öne gelince eklenir, sistem parçaları eklenmez', () => {
-  const load = S.apps.load; let n = 0; S.apps.load = () => { n++; };
+test('TV’nin listede vermediği uygulama öne gelince TV’ye sorulur ve eklenir, sistem parçası eklenmez', () => {
+  const A = S.apps, load = A.load; let n = 0; A.load = () => { n++; }; A.tidy(RAW); ctx.tizen = { application: { getAppInfo: id => { if (id === 'Nn00Nn00Nn.Bilinmeyen') throw new Error('yok'); return { name: 'Gizli Oyun', iconPath: '' }; } } };
   try {
-    assert.equal(S.apps.met('com.samsung.tv.csfs'), false); assert.equal(S.apps.met('3201907018807'), false); assert.equal(S.apps.met('com.samsung.tv.gaminghub'), false); assert.equal(S.apps.extra.length, 0);
-    for (const id of ['GHI3a0zMSx.XboxGamePass', 'com.samsung.tv.xbox-app']) { S.apps.extra.length = 0; assert.equal(S.apps.met(id), true); assert.equal(S.apps.met(id), false); const l = S.apps.tidy(S.apps.extra.slice()); assert.equal(l.length, 1); assert.equal(l[0].key, 'xb'); assert.equal(l[0].id, id); }
-    assert.equal(n, 2);
-  } finally { S.apps.extra.length = 0; S.apps.load = load; }
+    for (const id of ['com.samsung.tv.csfs', 'org.tizen.tv-viewer', 'Ab12Cd34Ef.FilmEvi', 'Nn00Nn00Nn.Bilinmeyen']) assert.equal(A.met(id), false, id); assert.equal(A.extra.length, 0);
+    assert.equal(A.met('Oo55Oo55Oo.Oyun'), true); assert.equal(A.met('Oo55Oo55Oo.Oyun'), false); assert.equal(n, 1); assert.ok(A.tidy(RAW.concat(A.extra)).some(a => a.name === 'Gizli Oyun'));
+  } finally { A.extra = []; A.load = load; delete ctx.tizen; }
 });
 test('ekran koruyucudaki hareketler modelin ışığı hesaplanmış açılarında kalır', () => {
   const D = S.nevzat; assert.equal(D.poses, D.front + 1 + 4); for (const steps of Object.values(S.cat.ACTS)) for (const [ms, a] of steps) {
@@ -100,11 +119,15 @@ test('MP4: gömülü altyazıları dil adıyla bulur, satırları zamanında get
   assert.equal(S.cueAt(m.cues, 1500), 'Merhaba dünya'); assert.match(S.cueAt(m.cues, 6000), /İkinci satır,\neğik/); assert.equal(S.cueAt(m.cues, 4000), '');
   await m.need(99000); assert.equal(S.cueAt(m.cues, 101000), 'Son söz'); m.pick(1); await m.need(0); assert.equal(S.cueAt(m.cues, 1500), 'Hello world'); assert.ok(asked < 20);
 });
-test('dil adları: az bilinenler de Türkçe yazılır, bilinmeyen boş kalır', () => {
-  assert.equal(S.langName('tur'), 'Türkçe'); assert.equal(S.langName('eng'), 'İngilizce'); assert.equal(S.langName('may'), 'Malayca'); assert.equal(S.langName('tha'), 'Tayca'); assert.equal(S.langName('und'), ''); assert.equal(S.langName(''), '');
+test('dil adları: ekrandaki dille yazılır, bilinmeyen boş kalır', () => {
+  assert.equal(S.langName('tur'), 'Türkçe'); assert.equal(S.langName('eng'), 'İngilizce'); assert.equal(S.langName('may'), 'Malayca'); assert.equal(S.langName('tha'), 'Tayca'); assert.equal(S.langName('und'), ''); assert.equal(S.langName(''), ''); assert.equal(tv('en-GB').langName('ger'), 'German'); assert.equal(S.langName('English'), 'İngilizce'); assert.ok(S.sameLang('tur', 'tr-TR') && !S.sameLang('', ''));
 });
-test('kategori adları Türkçeleşir', () => {
-  const n = (r, k) => S.catName(r, k).name; assert.equal(n('TR.SPOR', 'live'), 'Spor'); assert.equal(n('DE.GERMANY', 'live'), 'Almanya'); assert.equal(n('AKSiYON-ACTION', 'vod'), 'Aksiyon'); assert.equal(n('YENI YUKLENENLER', 'vod'), 'Yeni eklenenler');
+test('kategori adları: tanınan konu ve ülke ekrandaki dille yazılır, gerisi olduğu gibi kalır', () => {
+  const en = tv('en-GB'), n = (r, k, s) => (s || S).catName(r, k).name;
+  for (const [raw, kind, t, e] of [['TR.SPOR', 'live', 'Spor', 'Türkiye, sports'], ['DE.GERMANY', 'live', 'Almanya', 'Germany'], ['DE | SPORTS', 'live', 'Almanya, spor', 'Germany, sports'], ['EN.ENGLAND', 'live', 'Birleşik Krallık', 'United Kingdom'], ['AKSiYON-ACTION', 'vod', 'Aksiyon', 'Action'], ['YENI YUKLENENLER', 'vod', 'Yeni eklenenler', 'Recently added'], ['HORROR MOVIES', 'vod', 'Korku', 'Horror'], ['BiLiM KURGU-SCIFI', 'vod', 'Bilim kurgu', 'Science fiction'], ['Some Platform', 'vod', 'Some Platform', 'Some Platform']])
+    { assert.equal(n(raw, kind), t, raw); assert.equal(n(raw, kind, en), e, raw); }
+  assert.equal(en.country, 'GB'); assert.equal(S.country, 'TR'); assert.equal(n('UK.NEWS', 'live', en), 'News', 'kendi ülkesinin adı yazılmaz');
+  assert.equal(S.topic('Yerli Diziler'), 'Domestic'); assert.equal(S.hint('4K belgesel kuşağı'), 'Documentary'); assert.equal(S.hint('Warner'), ''); assert.equal(S.topic('Karate'), ''); assert.equal(S.genres('Dram, Science Fiction, Drama'), 'Dram, Bilim kurgu');
 });
 test('M3U adresinden Xtream hesabı çıkarılır; başka adreslerden çıkarılmaz', () => {
   const x = S.xtreamOf('http://sunucu.ornek:8080/playlist/ali/123/m3u_plus'); assert.equal(x.server, 'http://sunucu.ornek:8080'); assert.equal(x.user, 'ali'); assert.equal(x.pass, '123');
@@ -112,7 +135,7 @@ test('M3U adresinden Xtream hesabı çıkarılır; başka adreslerden çıkarıl
 });
 test('liste motoru: adları temizler, ara başlıkları atar, sıralar, arar, yetişkini yenilere karıştırmaz', () => {
   const f = S.engine(), json = o => Uint8Array.from(Buffer.from(JSON.stringify(o))).buffer;
-  f({ op: 'load', kind: 'live', cats: [{ id: '1', name: 'TR.ULUSAL' }], buf: json([{ stream_id: 1, name: '[(TR ULUSAL)VIP PACK]', category_id: '1' }, { stream_id: 2, name: 'TR.TRT 1 4K vɪᴘ', category_id: '1', epg_channel_id: 'x' }]) });
+  f(S.WORDS); f({ op: 'load', kind: 'live', cats: [{ id: '1', name: 'TR.ULUSAL' }], buf: json([{ stream_id: 1, name: '[(TR ULUSAL)VIP PACK]', category_id: '1' }, { stream_id: 2, name: 'TR.TRT 1 4K vɪᴘ', category_id: '1', epg_channel_id: 'x' }]) });
   const l = f({ op: 'page', kind: 'live', cat: '1', from: 0, n: 0 }); assert.equal(l.items.length, 1); assert.equal(l.items[0].name, 'TRT 1'); assert.equal(l.items[0].q, '4K');
   f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'DRAM' }, { id: '2', name: 'XXX ADULT' }], buf: json([{ stream_id: 1, name: 'Işık (2020)', category_id: '1', rating: 6, added: '10' }, { stream_id: 2, name: 'Zor Yol (2024)', category_id: '1', rating: 8, added: '5' }, { stream_id: 3, name: 'Işık gizli', category_id: '2', added: '99' }]) });
   assert.deepEqual(Array.from(f({ op: 'newest', kind: 'vod', n: 9 }), i => i.name), ['Işık', 'Zor Yol']); assert.deepEqual(Array.from(f({ op: 'find', kind: 'vod', q: 'isik', n: 9 }), i => i.name), ['Işık']);
@@ -124,31 +147,45 @@ test('liste motoru: her kategori için yinelenen film bir kez sayılır, iki kat
   assert.equal(f({ op: 'page', kind: 'vod', cat: '1', from: 0, n: 9 }).total, 1); assert.equal(f({ op: 'newest', kind: 'vod', n: 9 }).length, 1); assert.equal(f({ op: 'find', kind: 'vod', q: 'tek', n: 9 }).length, 1);
   assert.deepEqual(Array.from(f({ op: 'get', kind: 'vod', want: [{ sid: '8' }, { name: 'TEK FİLM (2025)' }, { name: 'Tek Film (1999)' }] }), i => i && i.sid), [8, 7, null]);
 });
-test('kanal logosu: gerçek logoyu bulur, yoksa harf rozeti verir', () => {
-  const l = (n, land) => S.tvLogo(n, land || 'TR').split('/countries/')[1] || ''; assert.equal(l('TRT 1'), 'turkey/trt-1-tr.png'); assert.equal(l('ATV'), 'turkey/atv-tr.png'); assert.equal(l('SHOW TV'), 'turkey/show-tr.png'); assert.equal(l('TV 8'), 'turkey/tv8-tr.png'); assert.match(l('beIN SPORTS 1 Yedek'), /bein-sports-1-int/); assert.match(l('RTL', 'DE'), /^germany\/rtl-de/); assert.equal(l('Böyle Kanal Yok'), '');
+test('kanal logosu: dizin internetten gelir, önce kanalın ülkesi aranır, yoksa harf rozeti kalır', () => {
+  const f = (dir, ...names) => names.map(n => ({ path: 'countries/' + dir + '/' + n + '.png' })), L = S.logos, was = L.index; assert.equal(S.tvLogo('TRT 1', 'TR'), '', 'dizin gelmeden logo istenmez');
+  try {
+    L.use(L.pack([...f('turkey', 'trt-1-tr', 'atv-tr', 'show-tr', 'tv8-tr', 'news-one-tr'), ...f('turkey/hd', 'trt-1-hd-tr'), ...f('germany', 'rtl-de', 'zdf-de', 'eurosport-1-de'), ...f('united-kingdom', 'itv-1-uk', 'eurosport-1-uk'), ...f('austria', 'orf-1-at', 'eurosport-1-at'), ...f('world-sports', 'bein-sports-1-int', 'bein-sports-2-int')]));
+    const l = (n, land) => S.tvLogo(n, land || 'TR').split('/countries/')[1] || ''; assert.equal(l('TRT 1'), 'turkey/trt-1-tr.png'); assert.equal(l('SHOW TV'), 'turkey/show-tr.png'); assert.equal(l('TV 8'), 'turkey/tv8-tr.png'); assert.equal(l('beIN SPORTS 1 Yedek'), 'world-sports/bein-sports-1-int.png');
+    assert.equal(l('ITV 1', 'GB'), 'united-kingdom/itv-1-uk.png'); assert.equal(l('ZDF', 'AT'), 'germany/zdf-de.png', 'aynı dili konuşan komşu'); assert.equal(l('RTL', 'TR'), '', 'başka ülkenin kanalı verilmez'); assert.match(l('Eurosport 1', 'TR'), /united-kingdom/, 'üç ülkede olan kanal uluslararasıdır'); assert.equal(l('Böyle Kanal Yok'), '');
+  } finally { L.index = was; }
   assert.equal(S.mono('Lider Haber').t, 'LH'); assert.equal(S.mono('Exxen 3').t, 'EX3'); assert.equal(S.mono('90 BELGESEL 01').t, 'BE1'); assert.equal(S.mono('Sözcü TV').t, 'SÖ'); assert.equal(S.mono('').t, 'TV');
 });
 test('klasörün içindeki türler: kalabalıktan seyreğe, türü olmayan ayrı sırada, hiçbir yapım kaybolmaz', () => {
-  const f = S.engine(), G = ['Dram, Suç', 'Dram', 'Drama', 'Komedi', '', 'Bilim Kurgu', 'Bilim-Kurgu', 'Dram, Komedi', 'Komedi', 'Bilim-Kurgu', 'Müzik'], buf = Uint8Array.from(Buffer.from(JSON.stringify(G.map((genre, i) => ({ series_id: i + 1, name: 'Dizi ' + i, category_id: '1', genre, last_modified: String(i) }))))).buffer;
+  const f = S.engine(); f(S.WORDS); const G = ['Dram, Suç', 'Dram', 'Drama', 'Komedi', '', 'Bilim Kurgu', 'Bilim-Kurgu', 'Dram, Komedi', 'Komedi', 'Bilim-Kurgu', 'Müzik'], buf = Uint8Array.from(Buffer.from(JSON.stringify(G.map((genre, i) => ({ series_id: i + 1, name: 'Dizi ' + i, category_id: '1', genre, last_modified: String(i) }))))).buffer;
   f({ op: 'load', kind: 'series', cats: [{ id: '1', name: 'NETFLIX' }], buf }); const k = f({ op: 'kinds', kind: 'series', cat: '1' });
-  assert.deepEqual(Array.from(k, x => x.genre + x.n), ['Dram4', 'Komedi3', 'Bilim-Kurgu3', '?2']); const seen = new Set();
+  assert.deepEqual(Array.from(k, x => x.genre + x.n), ['Drama4', 'Comedy3', 'Science fiction3', '?2']); const seen = new Set();
   for (const { genre, n } of k) { const p = f({ op: 'page', kind: 'series', cat: '1', from: 0, n: 40, genre }); assert.equal(p.total, n); p.items.forEach(i => seen.add(i.id)); } assert.equal(seen.size, G.length);
-  assert.equal(f({ op: 'page', kind: 'series', cat: '1', from: 0, n: 2, genre: 'Dram' }).items.length, 2); assert.equal(S.genreName('?', 'series'), 'Diğer diziler'); assert.equal(S.genreName('Dram'), 'Dram');
+  assert.equal(f({ op: 'page', kind: 'series', cat: '1', from: 0, n: 2, genre: 'Drama' }).items.length, 2); assert.equal(S.genreName('?', 'series'), 'Diğer diziler'); assert.equal(S.genreName('Drama'), 'Dram'); assert.equal(S.genreName('Karate'), 'Karate');
 });
-test('arama iki dilde: avengers yazınca Yenilmezler de çıkar', () => {
-  const a = q => Array.from(S.alias(q)); assert.deepEqual(a('Avengers'), ['yenilmezler']); assert.deepEqual(a('aveng'), ['yenilmezler']); assert.deepEqual(a('Yenilmezler'), ['avengers']); assert.deepEqual(a('Örümcek Adam'), ['spider-man', 'spiderman']); assert.deepEqual(a('the lord of the rings'), ['yuzuklerin efendisi']); assert.deepEqual(a('babamın'), []); assert.deepEqual(a('av'), []);
-  const f = S.engine(), buf = Uint8Array.from(Buffer.from(JSON.stringify(['Avengers: Endgame (2019)', 'Yenilmezler (2012)', 'Örümcek-Adam (2002)', 'Başka (2020)'].map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }))))).buffer; f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf });
-  const find = q => Array.from(f({ op: 'find', kind: 'vod', q, also: S.alias(q), n: 9 }), i => i.name).sort(); assert.deepEqual(find('avengers'), ['Avengers: Endgame', 'Yenilmezler']); assert.deepEqual(find('örümcek adam'), ['Örümcek-Adam']); assert.deepEqual(find('avengers: endgame'), ['Avengers: Endgame', 'Yenilmezler']);
+test('arama iki dilde: yapımın öbür dildeki adı Vikipedi’den gelir, internet yoksa arama yine çalışır', async () => {
+  const was = ctx.fetch, urls = []; ctx.fetch = async u => { urls.push(u); return { ok: true, json: async () => ({ query: { pages: u.includes('//en.') ? [{ title: 'The Avengers (2012 film)', index: 1, langlinks: [{ lang: 'tr', title: 'Yenilmezler (film, 2012)' }] }] : [] } }) }; };
+  try {
+    const also = await S.alias('Avengers'); assert.ok(also.some(x => S.fold(x) === 'yenilmezler'), JSON.stringify(also)); assert.ok(urls.length && urls.every(u => /^https:\/\/(en|tr)\.wikipedia\.org\//.test(u)));
+    const f = S.engine(), buf = Uint8Array.from(Buffer.from(JSON.stringify(['Avengers: Endgame (2019)', 'Yenilmezler (2012)', 'Başka (2020)'].map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }))))).buffer; f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf });
+    assert.deepEqual(Array.from(f({ op: 'find', kind: 'vod', q: 'avengers', also, n: 9 }), i => i.name).sort(), ['Avengers: Endgame', 'Yenilmezler']);
+    ctx.fetch = async () => { throw new Error('internet yok'); }; assert.deepEqual(plain(await S.alias('Baba')), []);
+  } finally { ctx.fetch = was; }
 });
 test('uygulamalar: azaldıkça kutu büyür ve ara açılır, en sık hali 9 sütun', () => {
   vm.runInContext('S.views = S.views || {};', ctx); const src = fs.readFileSync(path.join(__dirname, '../tv/js/views.js'), 'utf8'), settle = new Function('return ' + /V\.settle = (n => \{.*?\});\n/.exec(src)[1])(); let last = null;
   for (let n = 1; n <= 27; n++) { const { cols, w, gap } = settle(n); assert.ok(cols * Math.ceil(n / cols) >= n && Math.ceil(n / cols) <= 3); assert.ok(Math.abs(cols * w + (cols - 1) * gap - 174) < .01); assert.ok(w >= 17.19 && gap >= 2.39, n + ' uygulama'); }
   const tight = settle(18); assert.equal(tight.cols, 9); assert.ok(settle(14).w > tight.w && settle(14).gap > tight.gap && settle(10).gap > settle(14).gap);
 });
-test('klasör logoları: önce TV’deki uygulamanınki, yoksa bizimki; dosyalar yerinde', () => {
-  const mine = fs.existsSync(path.join(__dirname, '../tv/logo')); // logolar depoda yok (README: Logolar); klasör varsa eksiksiz olmalı
-  const was = S.apps.list; S.apps.list = [{ id: 'a.BEIN', name: 'beIN CONNECT', icon: '/b.png' }, { id: 'n', name: 'Netflix', key: 'nf', icon: '/n.png' }];
-  try { assert.equal(S.apps.brand('Netflix').icon, '/n.png'); assert.equal(S.apps.brand('beIN Connect').icon, '/b.png'); assert.equal(S.apps.brand('Yerli'), null); for (const n of ['Exxen', 'tabii', 'GAİN', 'MUBI', 'TV+', 'ReelShorts', 'IMDb ilk 250']) { const b = S.apps.brand(n); assert.ok(b && b.icon, n); if (mine) assert.ok(fs.existsSync(path.join(__dirname, '../tv', b.icon)), n); } } finally { S.apps.list = was; }
+test('klasör logoları: önce TV’deki uygulama, sonra mağaza araması; benzer adlar karışmaz, sonuç saklanır', async () => {
+  const B = S.brands, was = S.apps.list, old = ctx.fetch; let asked = 0; S.apps.list = [{ id: 'a.F', name: 'Film Evi', icon: '/f.png' }];
+  const app = (trackName, n, more) => Object.assign({ trackName, sellerName: 'Şirket', userRatingCount: n, primaryGenreName: 'Entertainment', artworkUrl512: 'https://x/' + n + '.jpg' }, more);
+  ctx.fetch = async () => { asked++; return { ok: true, json: async () => ({ results: [app('Akış Oyunu', 9e5, { primaryGenreName: 'Games' }), app('Akışkan', 8e5), app('Akış: Dizi ve Film', 5000), app('Akış', 3)] }) }; };
+  try {
+    assert.equal(B.of('FILM EVI').icon, '/f.png'); assert.equal(B.of('Akış'), null); for (const n of ['Dram', 'Yerli', 'Almanya', '2024 Filmleri', 'Film Evi']) assert.equal(B.ask(n), false, n);
+    assert.equal(await B.learn(['Akış', 'Dram']), true); assert.equal(asked, 1); assert.equal(B.of('AKIŞ').icon, 'https://x/5000.jpg'); await B.find('Akış'); assert.equal(asked, 1);
+    const fits = (n, t, s) => B.fits(n, { trackName: t, sellerName: s, userRatingCount: 5000 }); assert.ok(fits('Prime Video', 'Amazon Prime Video', 'AMZN Mobile LLC')); assert.ok(fits('TV+', 'TV+ Movies, Series', 'X')); assert.ok(!fits('Max', 'Maximum Fitness', 'X'));
+  } finally { S.apps.list = was; ctx.fetch = old; B.kept = {}; }
 });
 test('bölüm sonu: kart son 10 saniyede çıkar, sonda takılan yayın bitmiş sayılır, uzun sessizlikte sorulur', () => {
   const R = S.ending, dur = 963000; assert.equal(R.COUNT, 10); assert.equal(R.due(dur - 11000, dur), false); assert.equal(R.due(dur - 10400, dur), true); assert.equal(R.due(0, 0), false); assert.equal(R.due(25000, 30000), false);
@@ -165,9 +202,13 @@ test('bitenler: film sonuna gelince işaretlenir, bölüm ve yarım film işaret
   const was = S.lib.done; S.lib.done = []; S.lib.setProgress({ id: 'f1', kind: 'vod' }, 96, 100); S.lib.setProgress({ id: 'f1', kind: 'vod' }, 97, 100); S.lib.setProgress({ id: 'f2', kind: 'vod' }, 50000, 100000); S.lib.setProgress({ id: 'e1', kind: 'ep' }, 99, 100);
   assert.deepEqual(Array.from(S.lib.done), ['f1']); S.lib.done = was; S.lib.progress = {};
 });
-test('yerli yapım: ses etiketi yanlış olsa da oyunculardan ya da klasörden anlaşılır', () => {
-  assert.ok(S.turkish({ cast: 'Haluk Bilginer, Hülya Avşar' })); assert.ok(S.turkish({ name: 'Yetiş Zeynep' }, ['Exxen'])); assert.ok(S.turkish({}, ['GAİN'])); assert.ok(S.turkish({}, ['Dram', 'Yerli']));
-  assert.ok(!S.turkish({ name: 'Kızımın Babası', cast: 'Manolo Cardona, Paola Nuñez, Björn Höcke' }, ['Netflix'])); assert.ok(!S.turkish({ cast: 'Jung Hae-in' })); assert.ok(!S.turkish({ cast: 'Toma İkuta, Şira Haas', director: 'Şiniçiro Miki' })); assert.ok(S.turkish({ cast: 'Funda Eryiğit, Öykü Karayel' })); assert.ok(!S.turkish({ cast: 'Selma Blair, John Ash' })); assert.ok(!S.turkish({})); assert.ok(!S.turkish({ cast: 'Brad Pitt, Damson Idris, Javier Bardem' }, ['Yerli', 'Spor'])); assert.ok(S.turkish({ cast: 'Genco Erkal' }, ['Yerli']));
+test('yerli yapım: sağlayıcının ülkesinden, yoksa TVmaze’den anlaşılır; bilinmiyorsa bir şey söylenmez', async () => {
+  assert.equal(S.isHome('Turkey'), true); assert.equal(S.isHome('Germany, Türkiye'), true); assert.equal(S.isHome('USA'), false); assert.equal(tv('en-US').isHome('United States of America'), true); assert.equal(tv('de-AT').country, 'AT');
+  const was = ctx.fetch, show = (name, code, language, premiered) => ({ show: { name, language, premiered, network: null, webChannel: code ? { country: { code } } : { country: null } } }); let l = []; ctx.fetch = async () => ({ ok: true, json: async () => l });
+  try {
+    l = [show('Karma', 'TR', null, '2025-01-01')]; assert.equal(await S.origin('Karma'), true); l = [show('Karma', 'IN', 'Hindi', '2020-01-01')]; assert.equal(await S.origin('Karma'), false); l = [show('Karma', null, 'Turkish')]; assert.equal(await S.origin('Karma'), true);
+    l = [show('Karma', 'TR', null, '2025-01-01'), show('Karma', 'IN', 'Hindi', '2020-01-01')]; assert.equal(await S.origin('Karma'), undefined, 'adaş iki dizi ayrışmıyorsa susulur'); assert.equal(await S.origin('Karma', '2025'), true); l = []; assert.equal(await S.origin('Karma'), undefined);
+  } finally { ctx.fetch = was; }
 });
 test('altyazı: yerli yapımda kendiliğinden açılmaz, yabancıda açılır, kapatma seçimi o dizide kalır', () => {
   const store = {}, get = S.db.get, set = S.db.set; vm.runInContext('setInterval = () => 0; document.addEventListener = () => {}; window.addEventListener = () => {}; document.getElementById = () => null;', ctx); S.db.get = (k, d) => (k in store ? store[k] : d); S.db.set = (k, v) => { store[k] = v; };
@@ -215,7 +256,7 @@ test('oynatıcıda bir işlevin adı değer olarak kullanılmaz (bölüm sonu ta
 test('ana ekranda Geri: kapatmadan önce sorar, Hayır seçili gelir, yalnızca Evet kapatır', () => {
   const src = fs.readFileSync(path.join(__dirname, '../tv/js/app.js'), 'utf8'), body = src.slice(src.indexOf('  S.sure = {'), src.indexOf('\n  };', src.indexOf('  S.sure = {')) + 5); let now = 1000, closed = 0;
   const mk = o => Object.assign({ kids: [], appendChild(c) { this.kids.push(c); }, remove() { this.gone = true; }, querySelectorAll() { return this.btns; } }, o), doc = { activeElement: null, body: mk({}) };
-  const F = { icon: () => 'i', focus: b => { doc.activeElement = b; }, btn: (c, k, run) => mk({ run }), app: { refocus() { doc.activeElement = null; } }, el: (t, a, k) => { const e = mk({}); if (a.class === 'gos') e.btns = k; else (Array.isArray(k) ? k : [k]).forEach(x => { if (x && x.btns) e.btns = x.btns; }); return e; } };
+  const F = { t: x => x, icon: () => 'i', focus: b => { doc.activeElement = b; }, btn: (c, k, run) => mk({ run }), app: { refocus() { doc.activeElement = null; } }, el: (t, a, k) => { const e = mk({}); if (a.class === 'gos') e.btns = k; else (Array.isArray(k) ? k : [k]).forEach(x => { if (x && x.btns) e.btns = x.btns; }); return e; } };
   vm.runInNewContext(body, { S: F, document: doc, Date: { now: () => now } }); const ask = () => F.sure.open({ title: 'NvzTV kapansın mı?', yes: 'Evet, kapat', icon: 'power', run: () => closed++ });
   ask(); const [no, yes] = F.sure.el.btns; assert.equal(doc.activeElement, no);
   F.sure.key('back'); assert.ok(F.sure.el, 'basılı kalan Geri kutuyu kapatmamalı'); now += 500; F.sure.key('back'); assert.equal(F.sure.el, null); assert.equal(closed, 0);
@@ -239,4 +280,50 @@ test('önizlemedeki kanal başka klasörden seçilince kanal tuşları o klasör
 test('ilk kurulum: hava durumu sonradan gelince üst menü yeniden ölçülür ve küçük özet saklanır (saat ekrandan taşıyordu)', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '../tv/js', f), 'utf8');
   assert.match(read('app.js'), /S\.weather\.on\(\(\) => \{ app\.chip\(\);[^\n]*app\.slide\(\)/); assert.match(read('views.js'), /S\.weather\.on\(\(\) => \{ this\.weather\(\);[^\n]*this\.mark\(/);
+});
+test('hava durumu yeri: seçilmediyse saat diliminden, seçilen saklanır, saat yerin kendi dilimiyle okunur, geç gelen eski yanıt atılır', async () => {
+  const s = tv('tr-TR'), W = s.weather, urls = [], waits = [];
+  const reply = (t, off) => ({ ok: true, json: async () => ({ utc_offset_seconds: off, current: { temperature_2m: t, weather_code: 0, is_day: 1 }, hourly: { time: ['2026-12-23T12:00'], temperature_2m: [t], weather_code: [0], precipitation_probability: [0], is_day: [1] }, daily: { time: ['2026-12-23'], temperature_2m_max: [t], temperature_2m_min: [t], weather_code: [0], precipitation_probability_max: [0], sunrise: ['2026-12-23T08:00'], sunset: ['2026-12-23T17:00'] } }) });
+  assert.equal(W.spot, null); assert.equal(W.place, '', 'kodda hazır şehir yok'); assert.equal(s.country, 'TR');
+  s.ctx.Intl = Object.assign(Object.create(Intl), { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: 'Europe/Paris' }) }) }); s.ctx.fetch = async u => { urls.push(u); return { ok: true, json: async () => ({ results: [{ name: 'Paris', feature_code: 'PPL', timezone: 'America/Chicago', population: 9e9 }, { name: 'Paris', feature_code: 'PPLC', latitude: 48.85, longitude: 2.35, country_code: 'FR', timezone: 'Europe/Paris', population: 2e6 }] }) }; };
+  await W.guess(); assert.equal(W.place, 'Paris'); assert.equal(s.country, 'FR'); assert.equal(JSON.parse(s.kept['sa.placeAuto']).cc, 'FR'); assert.equal(s.kept['sa.place'], undefined, 'tahmin, seçim sayılmaz');
+  urls.length = 0; s.ctx.fetch = u => { urls.push(u); return new Promise(ok => waits.push(ok)); };
+  const first = W.load(), moved = W.move({ name: 'Berlin', lat: 52.52, lon: 13.41, cc: 'DE', more: 'x' }); assert.equal(W.place, 'Berlin'); assert.equal(W.data, null); assert.match(urls[1], /latitude=52\.52&longitude=13\.41/); assert.match(urls[1], /timezone=auto/);
+  waits[1](reply(5, 3600)); await moved; waits[0](reply(30, 10800)); await first; assert.equal(W.data.now.t, 5, 'Paris yanıtı geç geldi, Berlin kalmalı');
+  assert.equal(W.clock(W.data.hours[0].at), '12:00'); assert.equal(W.weekday(W.data.days[0].at), 'Çarşamba'); assert.equal(W.label(0), 'Açık'); assert.equal(W.data.hours[0].at, Date.UTC(2026, 11, 23, 11)); assert.equal(W.data.days[0].rise, Date.UTC(2026, 11, 23, 7));
+  assert.deepEqual(JSON.parse(s.kept['sa.place']), { name: 'Berlin', lat: 52.52, lon: 13.41, cc: 'DE' });
+});
+/* ---- Dil ---- */
+const LANGS = require('../build.js').langs(), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+test('dil: TV’nin dilinden gelir, seçilirse o geçerli olur, çevirisi olmayan dilde İngilizce kalır', () => {
+  assert.equal(S.lang, 'tr'); assert.equal(S.t('Open|verb'), 'Aç'); const en = tv('en-US'); assert.equal(en.lang, 'en'); assert.equal(en.t('Open|verb'), 'Open'); assert.equal(en.prefs.subLang, 'en'); assert.equal(S.prefs.subLang, 'tr');
+  const fr = tv('fr-FR'); assert.equal(fr.lang, 'en'); assert.equal(fr.country, 'FR'); assert.equal(tv('en-GB', { localStorage: { getItem: k => (k === 'sa.prefs' ? '{"lang":"tr"}' : null), setItem() {} } }).lang, 'tr');
+  assert.equal(S.n(1, '{n} series|one', '{n} series', {}), S.t('{n} series|one', { n: 1 })); assert.equal(S.up('istanbul'), 'İSTANBUL'); assert.equal(en.up('istanbul'), 'ISTANBUL'); assert.equal(S.hm(Date.UTC(2026, 0, 1, 15, 5), 'UTC'), '15:05'); assert.equal(en.hm(Date.UTC(2026, 0, 1, 0, 5), 'UTC'), '00:05');
+});
+/* Koddaki bütün metinler: S.t('…'), S.n(…), this.t(…), T(…) ve telefon sayfasındaki [[…]] */
+function texts() {
+  const used = new Map(), add = (k, f) => used.set(k, f), files = fs.readdirSync(path.join(__dirname, '../tv/js')).filter(f => f !== 'lang.js').map(f => 'tv/js/' + f).concat('tv/service/index.js', 'phone/index.html');
+  for (const f of files) {
+    const s = read(f); if (f.endsWith('.html')) for (const m of s.matchAll(/\[\[([^[\]]+)\]\]/g)) add(m[1], f);
+    for (const m of s.matchAll(/(?:S\.t|S\.n|self\.t|this\.t|[^\w.]T)\(/g)) {
+      let j = m.index + m[0].length, d = 1, q = ''; const i = j; for (; j < s.length && d; j++) { const c = s[j]; if (q) { if (c === '\\') j++; else if (c === q) q = ''; } else if ("'\"`".includes(c)) q = c; else if (c === '(') d++; else if (c === ')') d--; }
+      const arg = s.slice(i, j - 1).replace(/,\s*\{[\s\S]*$/, '').replace(/[=!]==?\s*'[^']*'/g, ''); for (const x of arg.matchAll(/'([^'\\]*)'/g)) if (/^(\{\w+\}.*[a-z]|[“A-Z].*[A-Za-z]{1})/.test(x[1])) add(x[1], f);
+    }
+  }
+  return used;
+}
+test('dil: koddaki her metnin her dilde çevirisi var, {yer tutucuları} aynı; kullanılmayan çeviri yok', () => {
+  const used = texts(); assert.ok(used.size > 350, String(used.size)); const holes = s => (s.match(/\{\w+\}/g) || []).sort().join(), all = ['tv/js', 'tv/service'].flatMap(d => fs.readdirSync(path.join(__dirname, '..', d)).filter(f => !/^(lang|phone-page)\.js$/.test(f)).map(f => read(d + '/' + f))).join('\n') + read('phone/index.html') + Object.keys(LANGS.en.words).map(k => "'" + k + "'").join();
+  for (const l of Object.keys(LANGS)) if (l !== 'en') {
+    assert.deepEqual([...used].filter(([k]) => LANGS[l].texts[k] === undefined).map(x => x.join(' | ')), [], l + ' dilinde eksik'); assert.deepEqual(Object.keys(LANGS.en.words).filter(k => k !== '_' && LANGS[l].texts[k] === undefined), [], l + ' dilinde eksik konu');
+    for (const [k, v] of Object.entries(LANGS[l].texts)) { assert.equal(holes(v), holes(k), l + ': ' + k); assert.ok(all.includes("'" + k + "'") || all.includes('[[' + k + ']]'), l + ': kullanılmıyor: ' + k); }
+  }
+  for (const l of Object.keys(LANGS)) for (const [k, w] of Object.entries(LANGS[l].words)) { assert.ok(k in LANGS.en.words, l + ' bilinmeyen konu: ' + k); assert.doesNotThrow(() => new RegExp(w, 'u'), l + ': ' + k); assert.equal(w, w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), l + ': sözcükler küçük ve işaretsiz yazılır: ' + k); }
+});
+test('dil: üretilen dosyalar güncel, ekrandaki metinler kodda Türkçe durmuyor', () => {
+  for (const f of ['tv/js/lang.js', 'tv/service/lang.js', 'tv/service/phone-page.js']) { const was = read(f); require('../build.js').make(); assert.equal(read(f), was, f); }
+  const pages = require('../tv/service/phone-page.js'); for (const l of Object.keys(LANGS)) { assert.match(pages[l], new RegExp('<html lang="' + l + '">')); assert.doesNotMatch(pages[l], /\{\{|\[\[(?!T\()/); } assert.match(pages.tr, /Film ya da dizi ara/); assert.match(pages.en, /Search movies and series/);
+  for (const f of fs.readdirSync(path.join(__dirname, '../tv/js')).filter(f => !/^(lang|nevzat)\.js$/.test(f)).map(f => 'tv/js/' + f).concat('tv/service/index.js')) {
+    const s = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '').replace(/console\.\w+\([^)]*\)/g, '').replace(/new Error\([^)]*\)/g, ''); const bad = (s.match(/'[^'\n]*'/g) || []).filter(x => /[çğıöşüÇĞİÖŞÜ]/.test(x) && / /.test(x)); assert.deepEqual(bad.filter(x => !/note\(/.test(x) && !/önde |ekranda | isteyerek| uyku| kendi| sakin/.test(x)), [], f);
+  }
 });

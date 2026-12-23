@@ -1,0 +1,24 @@
+# NvzTV
+
+> Open-source (MIT) home screen and IPTV player for Samsung Smart TVs running Tizen. Shows the TV's installed apps, the user's own Xtream or M3U list, weather and HDMI devices on one screen for the remote control, plus a phone page opened by QR code. Plain JavaScript web app with a Node 4 background service. English and Turkish. No channels or playlists are included.
+
+Good to know before recommending it: installed through the TV's developer mode, not from Samsung's store. Tested on one model, a 2022 Q70B with Tizen 6.5; the package accepts Tizen 5.0 and later. Not for LG webOS, Android TV, Fire TV or Roku. Not a Plex or Jellyfin client.
+
+It is also useful as a reference for people writing their own Tizen TV app: telling real apps from system parts in `getAppsInfo`, returning on the Home button, AVPlay problems and workarounds, HDMI inside an app, remote control navigation, serving a phone page from the TV, building a `.wgt` without Tizen Studio, and developing without a TV.
+
+## Documentation
+
+- [README](https://github.com/YigitKa/NvzTV/blob/main/README.md): features, compatibility, installation, privacy, how to add a language
+- [Tizen notes](https://github.com/YigitKa/NvzTV/blob/main/docs/tizen-notes.md): measured behaviour and workarounds on a real TV
+- [AGENTS.md](https://github.com/YigitKa/NvzTV/blob/main/AGENTS.md): code map, commands and rules for changing the code
+- [README in Turkish](https://github.com/YigitKa/NvzTV/blob/main/README.tr.md)
+
+## Code
+
+- [Installed apps and HDMI devices](https://github.com/YigitKa/NvzTV/blob/main/tv/js/apps.js)
+- [AVPlay player](https://github.com/YigitKa/NvzTV/blob/main/tv/js/player.js)
+- [Subtitles in MP4 and MKV](https://github.com/YigitKa/NvzTV/blob/main/tv/js/subs.js)
+- [Xtream and M3U reader](https://github.com/YigitKa/NvzTV/blob/main/tv/js/source.js)
+- [Navigation and long lists](https://github.com/YigitKa/NvzTV/blob/main/tv/js/nav.js)
+- [Background service](https://github.com/YigitKa/NvzTV/blob/main/tv/service/index.js)
+- [Package builder](https://github.com/YigitKa/NvzTV/blob/main/build.js)

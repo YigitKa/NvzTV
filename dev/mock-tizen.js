@@ -2,6 +2,11 @@
 /* Bilgisayarda webapis.avplay taklidi. Durum kuralları Samsung belgelerindeki gibi: yanlış anda çağrılan metot hata verir. */
 (function () {
   window.SUPERAPP_BASE = location.origin;
+  /* TV'nin vereceği uygulama listesi ve HDMI girişleri. Simge dosyası yoksa ekran logoyu mağazadan arar (S.brands). ?dil=en ile dil denenir. */
+  const app = (id, name) => ({ id, name, icon: '/dev/simge/' + id + '.png' });
+  window.NVZ_APPS = [app('a1.YouTube', 'YouTube'), app('a2.Netflix', 'Netflix'), app('a3.Spotify', 'Spotify - Music and Podcasts'), app('a4.Twitch', 'Twitch'), app('a5.PrimeVideo', 'Prime Video'), app('a6.DisneyPlus', 'Disney+'), app('a7.Plex', 'Plex'), { id: 'org.tizen.browser', name: 'Internet', icon: '/usr/web.png' }, { id: 'com.samsung.tv.parca', name: 'AmbientFTE', icon: '/opt/usr/apps/com.samsung.tv.parca/shared/res/a.png' }];
+  window.NVZ_HDMI = { on: [{ type: 'HDMI', number: 3, editName: '' }], all: [{ type: 'HDMI', number: 3 }] };
+  const dil = /[?&]dil=(\w+)/.exec(location.search); if (dil) { const p = JSON.parse(localStorage.getItem('sa.prefs') || '{}'); p.lang = dil[1]; localStorage.setItem('sa.prefs', JSON.stringify(p)); }
   const LOG = window.avlog = [];
   let state = 'NONE', v = null, cb = {}, seeking = false, text = null, audio = 1, url = '', timers = [];
   const need = (name, ...ok) => { LOG.push(name); if (!ok.includes(state)) { const e = new Error(name + ' ' + state + ' durumunda çağrılamaz'); e.name = 'InvalidStateError'; LOG.push('HATA ' + e.message); throw e; } if (seeking && name !== 'getCurrentTime' && name !== 'stop' && name !== 'close') LOG.push('HATA seek sürerken ' + name); };

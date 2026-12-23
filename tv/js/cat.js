@@ -14,7 +14,7 @@
     egik: [[2400, { roll: 15, yaw: -6, slit: 0 }]], egik2: [[2200, { roll: -13, yaw: 7, slit: 0 }]], omuz: [[700, { yaw: 24, ex: 8 }], [2600, { yaw: 44, pitch: 1, roll: -4, ex: 5 }]],
     uyku: [[1500, { shut: .5, pitch: -6 }], [4200, { shut: 1, pitch: -13, roll: 4, y: 12 }], [900, { slit: 0, y: -8 }]], saklan: [[1200, { y: 520 }], [1900, { y: 215, slit: 0, ey: -3 }], [700, { y: 520 }]]
   };
-  const busy = () => document.body.classList.contains('playing'); // tam ekran video ya da konsol (views.js Xbox.still)
+  const busy = () => document.body.classList.contains('playing'); // tam ekran video ya da konsol (views.js Plug.still)
   const names = Object.keys(ACTS);
   /* Küçük Nevzat 10 saniye ilgisiz kalınca dalar: sağa, sola, tavana ve sana bakar. [ağırlık, bakış] */
   const BORED = 10000, YOU = { yaw: 0, pitch: 0, ex: 0, ey: 0, roll: 0 };
@@ -87,7 +87,7 @@
     sky(f) {
       const W = S.weather, d = W.data; if (!d || !W.fresh()) { f.wx.textContent = ''; f.wxAt = 0; return; } const late = new Date().getHours() >= 18; if (f.wxAt === d.at + (late ? 1 : 0)) return; f.wxAt = d.at + (late ? 1 : 0); f.wx.textContent = '';
       const i = Math.max(0, d.days.findIndex(x => Math.abs(x.at - Date.now()) < 12.5 * 3600e3)), day = d.days[i + (late ? 1 : 0)] || d.days[i], deg = v => Math.round(v) + '°';
-      [S.wicon(d.now.code, d.now.day), el('b', { text: deg(d.now.t) }), el('div', {}, [el('p', { text: W.label(d.now.code) }), el('p', { class: 'range' }, [el('span', { text: late ? 'Yarın' : 'Bugün' }), S.icon('up'), el('span', { text: deg(day.max) }), S.icon('down'), el('span', { text: deg(day.min) }), late && day.code !== d.now.code ? el('span', { text: W.label(day.code) }) : null])])].forEach(x => f.wx.appendChild(x));
+      [S.wicon(d.now.code, d.now.day), el('b', { text: deg(d.now.t) }), el('div', {}, [el('p', { text: W.label(d.now.code) }), el('p', { class: 'range' }, [el('span', { text: S.t(late ? 'Tomorrow' : 'Today') }), S.icon('up'), el('span', { text: deg(day.max) }), S.icon('down'), el('span', { text: deg(day.min) }), late && day.code !== d.now.code ? el('span', { text: W.label(day.code) }) : null])])].forEach(x => f.wx.appendChild(x));
     },
     /* now: hareketsiz, hemen kapat (film, link, başka uygulama) */
     close(now) {

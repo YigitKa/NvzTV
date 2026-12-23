@@ -2,7 +2,7 @@
 /* Bilgisayarda deneme: npm run dev, sonra http://localhost:8787/tv/ (TV ekranı) ve http://localhost:8787/ (telefon sayfası) */
 const fs = require('fs'), path = require('path'), url = require('url');
 const { fakeTv, fakeIptv, svg } = require('./fakes.js');
-require('../build.js').phone();
+require('../build.js').make();
 const { Service } = require('../tv/service/index.js');
 
 const TV = path.join(__dirname, '..', 'tv');

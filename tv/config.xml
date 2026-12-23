@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://superapp.local/tv" version="1.3.4" viewmodes="maximized">
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://superapp.local/tv" version="1.5.0" viewmodes="maximized">
     <access origin="*" subdomains="true"></access>
     <tizen:application id="SprAppTV01.NvzTV" package="SprAppTV01" required_version="5.0"/>
     <content src="index.html"/>
@@ -18,7 +18,7 @@
         <tizen:content src="service/index.js"/>
         <tizen:name>NvzTVService</tizen:name>
         <tizen:icon src="nevzat.png"/>
-        <tizen:description>Telefondan gelen linkleri karşılar</tizen:description>
+        <tizen:description>Opens the links your phone sends to the TV</tizen:description>
     </tizen:service>
     <tizen:app-control>
         <tizen:src name="index.html" reload="disable"/>

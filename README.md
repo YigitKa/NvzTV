@@ -1,38 +1,53 @@
-# NvzTV
+# NvzTV: a home screen and IPTV player for Samsung Tizen TVs
 
-Samsung (Tizen) televizyonlar için kumandayla kullanılan bir ana ekran. Uygulamaların, IPTV listen, hava durumu ve HDMI'daki Xbox'ın tek yerde durur. Adını ve logosunu Nevzat adlı bir kediden alır.
+[Türkçe](README.tr.md)
 
-![Ana ekran](docs/ana-ekran.jpg)
+NvzTV is an open-source home screen (launcher) for **Samsung Smart TVs running Tizen**. It puts your installed apps, your own IPTV list (Xtream account or M3U link), the weather and your HDMI devices on one screen made for the remote control. Your phone can act as a keyboard, remote and movie picker by scanning a QR code, with nothing to install on it.
 
-> **English:** NvzTV is a remote-friendly home screen for Samsung Tizen TVs: installed apps, your own IPTV playlist (Xtream or M3U), weather and an HDMI console in one place, plus a phone page for sending links and typing. The interface is Turkish only for now. No channels or content are included. Build with `npm run build` (Node 22.2+) and install `dist/NvzTV.wgt` with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung).
+It is a plain JavaScript web app with a small background service: no framework, no bundler, no server, no account, no tracking. English and Turkish are included, and a language is one JSON file.
 
-## Neler yapar
+![Home screen](docs/home.jpg)
 
-- **Uygulamalar:** TV'de yüklü uygulamalar tek ekranda, son kullandığın başta.
-- **Canlı TV, filmler, diziler:** Kendi IPTV listeni (Xtream hesabı ya da M3U adresi) açar. Program rehberi, izlerken kanal paneli, kaldığın yerden devam, sıradaki bölüme geçiş, altyazı ve ses dili seçimi var.
-- **Telefon sayfası:** TV'deki karekodu okut; telefondan link gönder, film seç, TV'yi kumanda et, IPTV bilgini rahatça yaz. Telefona uygulama kurulmaz.
-- **Home tuşu:** Samsung ekranı yerine NvzTV'ye döner. İstemezsen Ayarlar'dan kapatılır.
-- **Hava durumu:** Arka plandaki gökyüzü saate ve havaya göre değişir.
-- **Nevzat:** Saatin yanında oturur, seçtiğin kutuya bakar. Üzerinde durursan tam ekran bekleme ekranı olur.
+> **NvzTV contains no channels, movies or playlists and none are provided.** It only plays the list you add. You are responsible for having the right to watch it.
+
+## Is it for you?
+
+| It fits if you want | Look elsewhere if you need |
+|---|---|
+| A cleaner home screen on a Samsung TV, with the last used app first | LG webOS, Android TV, Fire TV or Roku |
+| An IPTV player on Tizen with a guide, series, resume and subtitles | An app from the Samsung store: this one is installed through developer mode |
+| A phone page to type, send links and control the TV | A Plex, Jellyfin or Emby client: use [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen) or their own apps |
+| A working example to build your own Tizen TV app from | Changes to the TV's system software: NvzTV is an ordinary app |
+
+## Features
+
+- **Apps:** The list and the icons come from your TV, so nothing has to be configured. Choose in Settings which ones appear. Tiles show new episodes of the services you have installed.
+- **Live TV:** Full-screen picture with the guide on top, a channel panel while watching, channel logos, favourites.
+- **Movies and series:** Posters, genres, search in two languages, resume, next episode with a countdown, new-episode marks, subtitles and audio in the language you prefer. Subtitles stay off for productions from your own country.
+- **Subtitles:** Those inside the video (also the MP4 kind that Samsung's player does not show), or an `.srt`/`.vtt` file sent from the phone.
+- **Phone page:** Served by the TV on your home network. Send a link, pick a movie, use the remote, touchpad and keyboard, enter IPTV details.
+- **HDMI devices:** A console or box gets its own tile. Name it and its logo is looked up.
+- **Home button:** Returns to NvzTV instead of Samsung's screen. Can be turned off.
+- **Weather:** For the city you choose. The sky in the background follows the hour and the weather there.
+- **Sleep timer, power and restart** from the couch.
+- **Nevzat:** A cat who sits next to the clock and looks at whatever you select. Stay on him and he becomes the screensaver.
 
 | | |
 |---|---|
-| ![Canlı TV](docs/canli-tv.jpg) | ![Bekleme ekranı](docs/nevzat.jpg) |
+| ![Live TV](docs/live-tv.jpg) | ![Screensaver](docs/screensaver.jpg) |
 
-Ekran görüntüleri bilgisayardaki deneme ortamından; kanallar uydurmadır.
+The pictures were made on a computer with the app icons of a real TV, because the TV does not allow screenshots. The channels are made up.
 
-> **NvzTV'nin içinde kanal, film ya da liste yoktur ve verilmez.** Yalnızca senin eklediğin listeyi oynatır. İzleme hakkın olan bir liste kullanmak senin sorumluluğundur.
+## Compatibility
 
-## Hangi TV'lerde çalışır
+Tested on **one TV so far: a 2022 QLED Q70B with Tizen 6.5**. The package accepts Tizen 5.0 and later, but other versions are untested. If you try another model, please write the result in [Issues](../../issues), whether it works or not.
 
-Şimdiye kadar yalnızca **2022 model bir Q70B'de (Tizen 6.5)** denendi. Paket Tizen 5.0 ve üstünü kabul eder, ama öteki sürümlerde denenmedi. Başka bir modelde denersen sonucu [Issues](../../issues) bölümüne yazman çok işe yarar.
+## Install
 
-## Kurulum
+NvzTV is not in Samsung's store. It is installed through the TV's developer mode.
 
-Samsung mağazasında yok; TV'nin geliştirici moduyla yüklenir.
-
-1. **TV'de geliştirici modunu aç.** Bilgisayarının ağ adresini TV'ye yazman ve TV'yi yeniden başlatman gerekir. Adımlar: [Apps2Samsung yardım sayfası](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ#-how-to-enable-developer-mode-on-your-tv).
-2. **Paketi oluştur.** [Node.js](https://nodejs.org) 22.2 ya da üstü yeterli, başka bir şey kurulmaz:
+1. **Turn on developer mode on the TV.** You enter your computer's network address on the TV and restart it. Steps: [Apps2Samsung help](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ#-how-to-enable-developer-mode-on-your-tv).
+2. **Build the package.** You need [Node.js](https://nodejs.org) 22.2 or later and nothing else:
 
    ```
    git clone https://github.com/YigitKa/NvzTV.git
@@ -40,58 +55,113 @@ Samsung mağazasında yok; TV'nin geliştirici moduyla yüklenir.
    npm run build
    ```
 
-   `dist/NvzTV.wgt` oluşur.
-3. **TV'ye yükle.** [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) paketi TV'n için imzalar ve kurar. Programda kendi `.wgt` dosyanı seçebilir ya da komut satırını kullanabilirsin:
+   This creates `dist/NvzTV.wgt`.
+3. **Install it.** [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) signs the package for your TV and installs it. Choose the `.wgt` file in the program, or use the command line with your TV's own address:
 
    ```
    apps2samsung-cli install dist/NvzTV.wgt --tv 192.168.1.50 --tizen-cert public
    ```
+4. **Add your list.** Open Live TV in NvzTV, scan the QR code and type your details on the phone.
 
-   `192.168.1.50` yerine kendi TV'nin adresini yaz.
-4. **Listeni ekle.** NvzTV'de Canlı TV sekmesini aç, karekodu telefonla okut, bilgilerini telefonda yaz.
+**Keep your certificate.** An update must be signed with the same one. Without it you have to remove the app first, which deletes your IPTV details and watch history.
 
-**Sertifikanı sakla.** Güncelleme aynı sertifikayla imzalanmalı. Kaybolursa uygulamayı kaldırıp yeniden kurman gerekir, kayıtlı IPTV bilgin ve izleme geçmişin silinir.
+## Privacy
 
-## Kendine göre ayarla
+Your IPTV details and watch history stay on the TV. There is no NvzTV server, account or usage tracking. The app talks to these services directly:
 
-- **Şehir:** Hava durumu Ankara'ya ayarlı. [`tv/js/weather.js`](tv/js/weather.js) dosyasının başındaki `PLACE` satırına kendi şehrinin adını ve koordinatlarını yaz, paketi yeniden oluştur. Türkiye dışındaysan aynı dosyadaki `Europe%2FIstanbul` ve `+03:00` değerlerini de değiştir.
-- **Logolar:** Uygulamaların logosu TV'nin kendisinden gelir. Xbox ile Exxen, Tabii, Gain, MUBI, TV+, beIN Connect, IMDb gibi platform klasörlerinin logoları başkalarına ait olduğu için burada yok; yerlerinde ad yazar. Kendi kullanımın için `tv/logo/` klasörüne kare JPG koyabilirsin: `xbox.jpg`, `exxen.jpg`, `tabii.jpg`, `gain.jpg`, `mubi.jpg`, `tvplus.jpg`, `bein.jpg`, `imdb.jpg`, `reel.jpg`.
+| Service | What for | What it receives |
+|---|---|---|
+| Your IPTV provider | Channels, movies, guide | Your account, as in any player |
+| [Open-Meteo](https://open-meteo.com) | Weather, city search | City name and coordinates. Until you choose a city, the one in the TV's time zone |
+| [TVmaze](https://www.tvmaze.com) | New episodes, country of a series | Names of series you open, the TV's country |
+| [Wikipedia](https://www.wikipedia.org) | The title in the other language when you search | Your search text |
+| Apple's store search (iTunes) | A logo for a platform folder, an HDMI device or an app without an icon | That name |
+| [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) through GitHub and jsDelivr | Channel logos | Which logos are shown |
+| YouTube | Title and picture of videos you sent | Video address |
 
-## Gizlilik
+The phone page runs on port 8787 of the TV. It accepts commands only with the key in the QR code. The connection is plain HTTP: do not use it on a network you do not trust and do not open the port to the internet.
 
-- IPTV bilgin ve izleme geçmişin yalnızca TV'de durur. NvzTV'nin bir sunucusu, hesabı ya da kullanım takibi yok.
-- Telefon sayfasını TV'nin kendisi, ev ağında 8787 numaralı kapıdan sunar; karekoddaki anahtar olmadan komut kabul etmez. Bağlantı şifresizdir (HTTP): güvenmediğin bir ağda kullanma, bu kapıyı internete açma.
-- İnternetten aldıkları: hava durumu [Open-Meteo](https://open-meteo.com), yeni bölümler [TVmaze](https://www.tvmaze.com), kanal logoları [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) (jsDelivr üzerinden), video başlıkları ve görselleri YouTube.
+## Building your own Tizen TV app?
 
-## Geliştirme
+Samsung's documentation leaves a lot to trial and error. These parts work on a real TV and can be read, or reused under MIT, on their own:
 
-TV olmadan bilgisayarda çalışır:
+| Problem | Where it is solved |
+|---|---|
+| List installed apps and tell real ones from hidden system parts | [`tv/js/apps.js`](tv/js/apps.js) |
+| Come back when the Home button is pressed | [`tv/js/app.js`](tv/js/app.js), `HomeKey` in [`tv/service/index.js`](tv/service/index.js) |
+| AVPlay: tracks, buffering, stalls, missing end-of-stream events | [`tv/js/player.js`](tv/js/player.js), `S.ending` in [`tv/js/util.js`](tv/js/util.js) |
+| Read subtitles inside MP4 and track names inside MKV | [`tv/js/subs.js`](tv/js/subs.js) |
+| Show an HDMI input inside the app without crashing | `V.Plug` in [`tv/js/views.js`](tv/js/views.js) |
+| Remote control navigation and lists of thousands of rows | [`tv/js/nav.js`](tv/js/nav.js) |
+| Read a large Xtream or M3U list in a worker | [`tv/js/source.js`](tv/js/source.js) |
+| Serve a page to the phone from the TV, on Node 4 | [`tv/service/index.js`](tv/service/index.js) |
+| Send remote keys to the TV and turn it off | `Remote` in [`tv/service/index.js`](tv/service/index.js) |
+| Build a `.wgt` without Tizen Studio | [`build.js`](build.js) |
+| Develop without a TV | [`dev/server.js`](dev/server.js), [`dev/mock-tizen.js`](dev/mock-tizen.js) |
+
+What we measured and what crashed the TV is written down in **[Tizen notes](docs/tizen-notes.md)**.
+
+## Develop
+
+It runs on a computer without a TV, with a fake TV and a made-up IPTV list:
 
 ```
 npm run dev
-```
-
-- TV ekranı: http://localhost:8787/tv/ (ok tuşları, Enter, Esc)
-- Telefon sayfası: komutun yazdığı adres
-- Deneme listesi: sunucu `http://localhost:8787/fake`, kullanıcı `test`, şifre `gizli&1`
-
-```
 npm test
 ```
 
-| Klasör | İçinde ne var |
+- TV screen: http://localhost:8787/tv/ (arrow keys, Enter, Esc). Add `?dil=en` or `?dil=tr` to try a language.
+- Phone page: the address the command prints
+- Test list: server `http://localhost:8787/fake`, user `test`, password `gizli&1`
+
+| Folder | Contents |
 |---|---|
-| `tv/` | TV uygulaması; çerçeve ya da derleyici yok, düz JavaScript |
-| `tv/service/` | TV'de arka planda çalışan servis: telefon sayfası, Home tuşu, TV komutları |
-| `phone/` | Telefon sayfası |
-| `dev/` | Deneme sunucusu, TV'ye yükleme ve TV'de hız ölçme araçları |
-| `dev/nevzat/` | Nevzat'ın Blender modeli ve onu üreten betikler |
-| `test/` | Testler |
+| `tv/` | The TV app, loaded as it is |
+| `tv/service/` | Background service on the TV. Must run on Node 4 |
+| `phone/` | The phone page |
+| `lang/` | Languages |
+| `dev/` | Test server, tools to install on and measure a real TV |
+| `test/` | Tests, no packages needed |
 
-TV'de hız ölçmek için: `TV=192.168.1.50 bash dev/tv/baglan.sh`, sonra `node dev/tv/titre.js <betik.js>`. TV, bilgisayardan çok daha yavaştır. Görsel bir değişikliği TV'de ölçmeden bitmiş sayma.
+Comments in the code are in Turkish. Issues and pull requests in English or Turkish are both welcome. [AGENTS.md](AGENTS.md) has the rules for coding assistants, and they hold for people too.
 
-## Lisans
+### Add a language
 
-Kod ve Nevzat çizimleri [MIT](LICENSE) lisanslıdır. Pakettekilerden [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) yazı tipi SIL OFL 1.1, [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) MIT lisanslıdır.
+1. Copy `lang/tr.json` to `lang/xx.json`, where `xx` is the two-letter code. Change `name` and `locale`.
+2. Translate the values in `texts`. Keep `{placeholders}` as they are. The part after `|` in a key only tells two meanings apart.
+3. In `words`, write how providers in that language name genres and folders, as regular expressions in lower case without accents. In `lands`, add country spellings that differ from the official name.
+4. Run `npm run build` and `npm test`. The tests report missing texts and changed placeholders.
 
-NvzTV; Samsung, Microsoft, Netflix, YouTube ya da adı geçen başka bir şirketle bağlantılı değildir. Adlar ve logolar sahiplerine aittir, yalnızca ilgili uygulamayı göstermek için kullanılır.
+The app follows the TV's menu language. It can also be chosen in Settings. Right-to-left layout is not supported yet.
+
+## Similar projects
+
+- [AeroTizen](https://github.com/helalaou/AeroTizen): a home screen for Samsung TVs with its own installer and a compatibility table for many models. Choose it if you only want a launcher; NvzTV also has the IPTV player and the phone page.
+- [TizenBrew](https://github.com/reisxd/TizenBrew): runs modified websites and small modules on the TV.
+- [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen): the Jellyfin client for Samsung TVs.
+
+## Questions
+
+**Does it replace Samsung's home screen?**
+Not in the system. While NvzTV is running, the Home button brings you back to it after Samsung's screen appears for about half a second. It does not ask the TV to start it at power-on.
+
+**Does it need root, TizenBrew or a paid certificate?**
+No. Developer mode and a package signed for your own TV are enough.
+
+**Can it play Netflix, Disney+ or YouTube?**
+It opens their own apps. Links to YouTube videos sent from the phone open directly in the YouTube app.
+
+**Which lists does it accept?**
+Xtream accounts and M3U links. An M3U link that belongs to an Xtream account is recognised, so movies and series arrive sorted.
+
+**An app is missing, or a system part is shown.**
+Settings, Apps lists everything the TV reports with an icon. Press OK to show or hide it.
+
+**Is the temperature shown in Fahrenheit?**
+Not yet, only in Celsius.
+
+## License
+
+Code and the drawings of Nevzat: [MIT](LICENSE). Included: the [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) font (SIL OFL 1.1) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Place names come from [GeoNames](https://www.geonames.org) (CC BY 4.0).
+
+NvzTV is not connected with Samsung, Netflix, YouTube, Apple or any other company named here. Names and logos belong to their owners and only identify the app they stand for.

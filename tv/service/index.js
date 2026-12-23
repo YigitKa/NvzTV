@@ -13,17 +13,15 @@ var path = require('path');
 var url = require('url');
 var qs = require('querystring');
 var crypto = require('crypto');
+var LANG = require('./lang.js'); // build.js üretir (lang/*.json)
 
 var APP_ID = 'SprAppTV01.NvzTV';
 var PORT = 8787;
 var MAX_BODY = 5 * 1024 * 1024;
 var MAX_LINKS = 20;
 
-var APPS = {
-  netflix: { id: '3201907018807', name: 'Netflix' },
-  disney: { id: '3201901017640', name: 'Disney+' },
-  prime: { id: '3201910019365', name: 'Prime Video' }
-};
+/* TV'nin kendi parçaları: her Tizen TV'de bu kimlikte. Uygulama listesi ise ekrandan gelir (/ui/apps). */
+var BROWSER = 'org.tizen.browser';
 
 var KEYS = {
   up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER',
@@ -37,6 +35,22 @@ function buf(data, enc) {
 }
 
 function noop() {}
+
+/* Metinler burada İngilizce durur, lang.js çevirir. */
+function say(lang, text, vars) {
+  var s = (LANG[lang] && LANG[lang][text]) || text;
+  return vars ? s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] === undefined ? m : vars[k]; }) : s;
+}
+function fold(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0131/g, 'i'); }
+
+/* Linkin sitesi TV'de yüklü bir uygulamanın mı? Adından anlaşılır: disneyplus.com = Disney+, tv.apple.com = Apple TV */
+function siteOf(host, apps) {
+  var words = host.split('.').slice(0, -1).filter(function (w) { return w !== 'www'; });
+  return (apps || []).filter(function (a) {
+    var n = fold(a.name).replace(/\+/g, ' plus ').split(/[^a-z0-9]+/).filter(Boolean), one = n.join('');
+    return one.length > 2 && (words.indexOf(one) >= 0 || (n.length > 1 && n.every(function (w) { return words.indexOf(w) >= 0; })));
+  })[0] || null;
+}
 
 /* ---------- Link tanıma ---------- */
 
@@ -59,7 +73,7 @@ function hostIs(host, domain) {
   return host === domain || host.slice(-(domain.length + 1)) === '.' + domain;
 }
 
-function classify(text) {
+function classify(text, apps) {
   var raw = String(text || '').trim();
   if (!raw) return null;
   var link = extractUrl(raw);
@@ -80,13 +94,12 @@ function classify(text) {
     if (id && !/^[\w-]{6,20}$/.test(id)) id = null;
     var list = /^[\w-]{10,60}$/.test(u.query.list || '') ? u.query.list : null;
     if (id || list) return { kind: 'youtube', url: link, id: id, list: list, t: seconds(u.query.t || u.query.start) };
+    return { kind: 'web', url: link };
   }
   if (/\.m3u$/i.test(p) || (/\/get\.php$/i.test(p) && u.query.username)) return { kind: 'playlist', url: link };
   if (/\.(m3u8|mp4|m4v|mkv|mov|webm|avi|ts|mpd)$/i.test(p)) return { kind: 'video', url: link };
-  if (hostIs(host, 'netflix.com')) return { kind: 'app', app: 'netflix', url: link };
-  if (hostIs(host, 'disneyplus.com')) return { kind: 'app', app: 'disney', url: link };
-  if (hostIs(host, 'primevideo.com')) return { kind: 'app', app: 'prime', url: link };
-  return { kind: 'web', url: link };
+  var app = siteOf(host, apps);
+  return app ? { kind: 'app', app: app, url: link } : { kind: 'web', url: link };
 }
 
 /* ---------- Kalıcı kayıt ---------- */
@@ -376,7 +389,7 @@ Service.prototype.start = function (done) {
   this.server = http.createServer(function (req, res) {
     try { self.handle(req, res); } catch (e) {
       console.log('İstek hatası: ' + (e && e.stack));
-      try { self.json(res, 500, { ok: false, message: 'TV tarafında bir hata oldu.' }); } catch (e2) { /* yanıt başlamış */ }
+      try { self.json(res, 500, { ok: false, message: self.t('Something went wrong on the TV.') }); } catch (e2) { /* yanıt başlamış */ }
     }
   });
   this.server.on('error', function (e) {
@@ -402,11 +415,13 @@ Service.prototype.stop = function () {
   clearInterval(this.homeTimer);
   clearInterval(this.sleepTimer);
   this.remote.close();
-  for (var q in this.asks || {}) this.asks[q].end({ message: 'TV’nin servisi kapanıyor.' });
+  for (var q in this.asks || {}) this.asks[q].end({ message: this.t('The service on the TV is closing.') });
   for (var i = 0; i < this.clients.length; i++) this.clients[i].end();
   this.clients = [];
   if (this.server) this.server.close();
 };
+
+Service.prototype.t = function (text, vars) { return say(this.store.data.lang, text, vars); };
 
 Service.prototype.ips = function () {
   var out = [];
@@ -431,7 +446,7 @@ Service.prototype.emit = function (event, data) {
 };
 
 Service.prototype.hello = function () {
-  return { token: this.store.data.token, port: this.port, ips: this.ips(), playlist: this.store.data.playlist, links: this.store.data.links, sleep: this.store.data.sleep || 0, paired: !!this.store.data.remoteToken };
+  return { token: this.store.data.token, port: this.port, ips: this.ips(), playlist: this.store.data.playlist, place: this.store.data.place || null, links: this.store.data.links, sleep: this.store.data.sleep || 0, paired: !!this.store.data.remoteToken };
 };
 
 Service.prototype.handle = function (req, res) {
@@ -448,15 +463,15 @@ Service.prototype.handle = function (req, res) {
     });
   }
   if (p === '/' && req.method === 'GET') {
-    var page = buf(this.phonePage);
+    var page = buf(this.phonePage[this.store.data.lang] || this.phonePage.en);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
     return res.end(page);
   }
   if (this.staticHandler && this.staticHandler(req, res, p)) return;
-  if (p !== '/send' && p.indexOf('/api/') !== 0) return this.json(res, 404, { ok: false, message: 'Böyle bir sayfa yok.' });
+  if (p !== '/send' && p.indexOf('/api/') !== 0) return this.json(res, 404, { ok: false, message: this.t('There is no such page.') });
 
   readBody(req, function (err, body) {
-    if (err) return self.json(res, 413, { ok: false, message: 'Dosya çok büyük (en fazla 5 MB).' });
+    if (err) return self.json(res, 413, { ok: false, message: self.t('The file is too large (5 MB at most).') });
     var type = String(req.headers['content-type'] || '');
     var data = {};
     if (p !== '/api/subtitle' && body.length) {
@@ -467,7 +482,7 @@ Service.prototype.handle = function (req, res) {
     }
     // Anahtar olmadan kimse (kötü niyetli bir web sitesi dahil) TV'ye bir şey gönderemez.
     var key = String(u.query.k || data.k || '');
-    if (key !== self.store.data.token) return self.json(res, 403, { ok: false, code: 'key', message: 'Bu telefon TV ile eşleşmemiş. TV’deki karekodu okut.' });
+    if (key !== self.store.data.token) return self.json(res, 403, { ok: false, code: 'key', message: self.t('This phone is not paired with the TV. Scan the QR code on the TV.') });
     if (p === '/send' && u.query.u) u.query.u = rawTail(req.url) || u.query.u;
     self.route(p, req.method, u.query, data, body, res);
   });
@@ -481,42 +496,45 @@ Service.prototype.route = function (p, method, query, data, body, res) {
     out.message = message;
     self.json(res, 200, out);
   }
-  function remoteReply(state) {
-    if (state === 'ok') return reply(true, '');
-    if (state === 'ask') return reply(false, 'TV ekranında çıkan soruda “İzin ver”i seç.', { code: 'ask' });
-    if (state === 'denied') return reply(false, 'TV izin vermedi. TV’de Ayarlar > Genel > Harici Cihaz Yöneticisi > Aygıt Bağlantı Yöneticisi’nden NvzTV’ye izin ver.', { code: 'denied' });
-    reply(false, 'TV’nin kumanda bağlantısına ulaşılamadı.', { code: 'offline' });
-  }
+  function remoteReply(state) { reply(state === 'ok', state === 'ok' ? '' : self.why(state), state === 'ok' ? {} : { code: state }); }
 
   if (p === '/send') return this.open(String(query.u || data.u || data.url || data.text || ''), reply);
 
   if (p === '/api/state') {
-    return this.json(res, 200, { ok: true, links: this.store.data.links, playing: this.ui.playing, visible: this.ui.visible, playlist: this.store.data.playlist ? this.store.data.playlist.name : null });
+    return this.json(res, 200, { ok: true, links: this.store.data.links, playing: this.ui.playing, visible: this.ui.visible, playlist: this.store.data.playlist ? this.store.data.playlist.name : null, place: this.store.data.place ? this.store.data.place.name : null, cc: this.store.data.place ? this.store.data.place.cc || null : null });
   }
-  if (method !== 'POST') return this.json(res, 405, { ok: false, message: 'Bu adres yalnızca POST kabul ediyor.' });
+  if (method !== 'POST') return this.json(res, 405, { ok: false, message: this.t('This address only accepts POST.') });
 
   if (p === '/api/playlist') {
     var pl = makePlaylist(data);
-    if (!pl) return reply(false, 'Liste adresi ya da sunucu, kullanıcı adı ve şifre gerekiyor.');
+    if (!pl) return reply(false, self.t('A list address, or a server with username and password, is needed.'));
     this.setPlaylist(pl);
-    return reply(true, 'Liste TV’ye eklendi.');
+    return reply(true, self.t('The list was added to the TV.'));
+  }
+  if (p === '/api/place') {
+    var place = makePlace(data);
+    if (!place) return reply(false, self.t('That place was not understood. Tap one from the list.'));
+    this.store.data.place = place;
+    this.store.save();
+    this.emit('place', place);
+    return reply(true, self.t('The weather is now for {place}.', { place: place.name }));
   }
   if (p === '/api/subtitle') {
-    if (!body.length) return reply(false, 'Dosya boş.');
-    if (!this.clients.length || !this.ui.playing) return reply(false, 'Önce TV’de NvzTV ile bir film ya da dizi aç, sonra altyazıyı gönder.');
-    this.emit('subtitle', { name: String(query.name || 'Altyazı').slice(0, 120), data: body.toString('base64') });
-    return reply(true, 'Altyazı TV’de açıldı.');
+    if (!body.length) return reply(false, self.t('The file is empty.'));
+    if (!this.clients.length || !this.ui.playing) return reply(false, self.t('Open a movie or series in NvzTV on the TV first, then send the subtitles.'));
+    this.emit('subtitle', { name: String(query.name || self.t('Subtitles')).slice(0, 120), data: body.toString('base64') });
+    return reply(true, self.t('The subtitles are on.'));
   }
   if (p === '/api/tv') return this.ask(data, reply);
-  if (p === '/api/wake') return this.launch(APP_ID, function (ok) { reply(!!ok, ok ? 'NvzTV açılıyor.' : 'NvzTV açılamadı. TV’de elle aç.'); });
+  if (p === '/api/wake') return this.launch(APP_ID, function (ok) { reply(!!ok, self.t(ok ? 'Opening NvzTV.' : 'NvzTV could not be opened. Open it on the TV yourself.')); });
   if (p === '/api/cmd') {
-    if (!this.clients.length) return reply(false, 'TV’de NvzTV açık değil.');
+    if (!this.clients.length) return reply(false, self.t('NvzTV is not open on the TV.'));
     this.emit('cmd', data);
     return reply(true, '');
   }
   if (p === '/api/key') {
     var key = Object.prototype.hasOwnProperty.call(KEYS, data.key) ? KEYS[data.key] : null;
-    if (!key) return reply(false, 'Bilinmeyen tuş.');
+    if (!key) return reply(false, self.t('Unknown key.'));
     return this.remote.send([remoteKey(key)], remoteReply);
   }
   if (p === '/api/text') {
@@ -532,36 +550,7 @@ Service.prototype.route = function (p, method, query, data, body, res) {
       : { method: 'ms.remote.control', params: { Cmd: 'Move', Position: { x: clamp(data.x), y: clamp(data.y), Time: '0' }, TypeOfRemote: 'ProcessMouseDevice' } };
     return this.remote.send([msg], remoteReply);
   }
-  this.json(res, 404, { ok: false, message: 'Böyle bir komut yok.' });
-};
-
-/* TV'ye bilinen uygulamaları tek tek sorar: hangileri yüklü? Yalnızca okur, hiçbir şey açmaz. */
-var KNOWN_APPS = ['111299001912', '3201907018807', '11101200001', '3201901017640', '3201910019365', '3201512006785', '3202301029760', '3201601007230', '3201807016597', '3201606009684', '3202203026841', '3201512006963', '3201611010983', '3201805016367', '3201806016390', '3201608010191', '3202010022079', '3201907018784'];
-Service.prototype.apps = function (done) {
-  var self = this;
-  if (this.appCache && Date.now() - this.appCache.at < 10 * 60000) return done(this.appCache.list);
-  var found = {}, next = 0, open = 0;
-  function finish() {
-    var list = [];
-    for (var i = 0; i < KNOWN_APPS.length; i++) if (found[KNOWN_APPS[i]]) list.push(found[KNOWN_APPS[i]]);
-    if (list.length) self.appCache = { at: Date.now(), list: list };
-    done(list);
-  }
-  function step() {
-    if (next >= KNOWN_APPS.length) { if (!open) finish(); return; }
-    var id = KNOWN_APPS[next++], over = false;
-    open++;
-    function end() { if (over) return; over = true; open--; step(); }
-    var req = http.get({ host: self.tvHost, port: self.apiPort, path: '/api/v2/applications/' + id, agent: false }, function (res) {
-      readBody(res, function (err, body) {
-        try { var d = JSON.parse(body.toString('utf8')); if (res.statusCode === 200 && d.id && d.name) found[id] = { id: String(d.id), name: String(d.name) }; } catch (e) { /* yüklü değil */ }
-        end();
-      });
-    });
-    req.setTimeout(4000, function () { req.abort(); });
-    req.on('error', end);
-  }
-  for (var n = 0; n < 4; n++) step();
+  this.json(res, 404, { ok: false, message: this.t('There is no such command.') });
 };
 
 /* Ekranda bilinen bir uygulama var mı? Biri bile görünürse hemen 'app', TV kapanıyorsa 'off', hiçbiri yoksa 'none'. */
@@ -578,18 +567,12 @@ Service.prototype.onScreen = function (done) {
     req.on('error', fin);
   }
   ask('', function (d) { if (d.device && d.device.PowerState && d.device.PowerState !== 'on') end('off'); });
-  KNOWN_APPS.concat(this.screenApps()).forEach(function (id) { ask('applications/' + id, function (d) { if (d.visible) end('app'); }); });
+  (this.store.data.apps || []).forEach(function (a) { ask('applications/' + encodeURIComponent(a.id), function (d) { if (d.visible) end('app'); }); });
+  // TV bazı uygulamaları bu kimlikle tanımıyor, YouTube gibi bazılarını da başka adla çalıştırıp "görünmüyor" diyor. En son önde görülen uygulamanın
+  // kapandığını TV açıkça söylemedikçe o açık sayılır: filmin önüne geçilmez.
+  var last = this.front && this.front.id;
+  if (last && last !== APP_ID && HOME_APPS.indexOf(last) < 0) ask('applications/' + encodeURIComponent(last), function (d) { if (d.visible !== false) end('app'); });
 };
-/* Mağazadan yüklenmiş öbür uygulamalar (kimliği "10 harf.Ad" biçiminde). */
-Service.prototype.screenApps = function () {
-  var self = this, tz = this.tizen;
-  if (tz && tz.application && tz.application.getAppsInfo && Date.now() - (this.storeAt || 0) > 600000) {
-    this.storeAt = Date.now();
-    try { tz.application.getAppsInfo(function (l) { self.storeApps = Array.prototype.slice.call(l).map(function (a) { return a.id; }).filter(function (id) { return /^[A-Za-z0-9]{10}\.\w+$/.test(id) && id.indexOf('SprAppTV01') !== 0 && KNOWN_APPS.indexOf(id) < 0; }).slice(0, 40); }, noop); } catch (e) { /* liste olmadan da çalışır */ }
-  }
-  return this.storeApps || [];
-};
-
 /* Uygulama ekranı ile servis arası. Yalnızca TV'nin kendisinden, web sitelerinden değil. */
 Service.prototype.handleUi = function (req, res, p) {
   var self = this;
@@ -614,18 +597,24 @@ Service.prototype.handleUi = function (req, res, p) {
     return;
   }
   if (p === '/ui/home-log') return this.json(res, 200, this.home.log);
-  if (p === '/ui/apps') return this.apps(function (list) { self.json(res, 200, { ok: true, apps: list }); });
   readBody(req, function (err, body) {
     var data = {};
     try { data = JSON.parse(body.toString('utf8')); } catch (e) { /* boş */ }
     if (p === '/ui/state') {
       self.ui = { visible: !!data.visible, playing: data.playing || null };
+      if (/^[a-z]{2,3}$/.test(data.lang || '') && data.lang !== self.store.data.lang) { self.store.data.lang = data.lang; self.store.save(); }
       if (self.ui.visible) { self.front = null; self.flush(); }
       return self.json(res, 200, { ok: true, used: self.store.data.used || {} });
     } else if (p === '/ui/answer') {
       if (self.asks && self.asks[data.id]) self.asks[data.id].end(data.out || {});
     } else if (p === '/ui/playlist') {
       self.store.data.playlist = data.playlist || null;
+      self.store.save();
+    } else if (p === '/ui/place') {
+      self.store.data.place = makePlace(data);
+      self.store.save();
+    } else if (p === '/ui/apps') { // TV'nin uygulama listesini yalnızca ekran okuyabiliyor
+      self.store.data.apps = [].concat(data.apps || []).filter(function (a) { return a && a.id && a.name; }).slice(0, 80).map(function (a) { return { id: String(a.id).slice(0, 80), name: String(a.name).slice(0, 80) }; });
       self.store.save();
     } else if (p === '/ui/open') {
       return self.open(String(data.u || ''), function (ok, message) { self.json(res, 200, { ok: ok, message: message }); });
@@ -649,6 +638,15 @@ Service.prototype.handleUi = function (req, res, p) {
   });
 };
 
+/* Hava durumunun yeri: { name, lat, lon, cc: ülke kodu }. Geçersizse null. */
+function makePlace(d) {
+  var name = String((d && d.name) || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40), lat = parseFloat(d && d.lat), lon = parseFloat(d && d.lon);
+  if (!(name && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) return null;
+  var place = { name: name, lat: lat, lon: lon };
+  if (/^[A-Z]{2}$/.test(d.cc || '')) place.cc = d.cc;
+  return place;
+}
+
 Service.prototype.setPlaylist = function (pl) {
   this.store.data.playlist = pl;
   this.store.save();
@@ -664,12 +662,10 @@ Service.prototype.comeHome = function () {
 
 /* ---------- Güç ve uyku ----------
  * Samsung kapatma işlevini uygulamalara vermiyor; TV'nin kumanda bağlantısından güç tuşu gönderilir. İlk kullanımda TV izin sorar. */
-var ASK = 'TV ekranında çıkan soruda “İzin ver”i seç.';
-function remoteState(state, reply, message) {
-  if (state === 'ok') return reply(true, message);
-  if (state === 'ask') return reply(true, ASK);
-  reply(false, state === 'denied' ? 'TV izin vermedi. Ayarlar > Genel > Harici Cihaz Yöneticisi > Aygıt Bağlantı Yöneticisi’nden NvzTV’ye izin ver.' : 'TV’nin kumanda bağlantısına ulaşılamadı.');
-}
+Service.prototype.why = function (state) {
+  return this.t(state === 'ask' ? 'Choose “Allow” in the question on the TV screen.' : state === 'denied' ? 'The TV refused. Allow NvzTV on the TV in Settings > General > External Device Manager > Device Connection Manager.' : 'The TV’s remote control link cannot be reached.');
+};
+Service.prototype.told = function (state, reply, message) { reply(state === 'ok' || state === 'ask', state === 'ok' ? message : this.why(state)); };
 Service.prototype.power = function (what, reply) {
   var self = this;
   if (what === 'relaunch') { // ekran kendini kapatır, sonra buradan yeniden açılır
@@ -681,7 +677,7 @@ Service.prototype.power = function (what, reply) {
     }, 200);
     return;
   }
-  if (what === 'off') return this.remote.send([remoteKey('KEY_POWER')], function (s) { remoteState(s, reply, 'TV kapanıyor.'); });
+  if (what === 'off') return this.remote.send([remoteKey('KEY_POWER')], function (s) { self.told(s, reply, self.t('The TV is turning off.')); });
   if (what === 'restart') { // kumandadaki güç tuşunu basılı tutmak gibi
     return this.remote.send([remoteKey('KEY_POWER', 'Press')], function (s) {
       var waited = 0, t = setInterval(function () {
@@ -689,19 +685,19 @@ Service.prototype.power = function (what, reply) {
         clearInterval(t);
         if (self.remote.ready) setTimeout(function () { self.remote.send([remoteKey('KEY_POWER', 'Release')], noop); }, 7000);
       }, 250);
-      remoteState(s, reply, 'TV yeniden başlıyor.');
+      self.told(s, reply, self.t('The TV is restarting.'));
     });
   }
-  reply(false, 'Bilinmeyen istek.');
+  reply(false, this.t('Unknown request.'));
 };
 /* Uyku: süre dolunca TV kapanır. Başka uygulama açıkken de işler. */
 Service.prototype.sleep = function (min, reply) {
   var self = this;
   function set(at) { self.store.data.sleep = at; self.store.save(); self.warned = false; self.emit('sleep', { at: at }); }
-  if (min <= 0) { set(0); return reply(true, 'Uyku zamanlayıcısı kapandı.'); }
+  if (min <= 0) { set(0); return reply(true, self.t('The sleep timer is off.')); }
   this.remote.send([], function (s) { // izin sorusu kullanıcı TV başındayken çıksın
     if (s === 'ok' || s === 'ask') set(Date.now() + Math.min(min, 720) * 60000);
-    remoteState(s, reply, '');
+    self.told(s, reply, '');
   });
 };
 Service.prototype.sleepTick = function () {
@@ -722,7 +718,7 @@ Service.prototype.toUi = function (event, data, done) {
 /* Telefonun film ve dizi soruları: liste TV ekranındaki uygulamada durur, servis soruyu ona iletir, yanıtını telefona verir. */
 Service.prototype.ask = function (data, reply) {
   var self = this;
-  if (!this.clients.length) return reply(false, 'TV’de NvzTV açık değil.', { code: 'closed' });
+  if (!this.clients.length) return reply(false, self.t('NvzTV is not open on the TV.'), { code: 'closed' });
   this.asks = this.asks || {}; this.askNo = (this.askNo || 0) + 1;
   var id = String(this.askNo), q = { id: id, op: String(data.op || '') };
   ['kind', 'it', 'ep', 'cat', 'q'].forEach(function (n) { if (data[n] !== undefined) q[n] = String(data[n]).slice(0, 200); });
@@ -733,9 +729,9 @@ Service.prototype.ask = function (data, reply) {
     clearTimeout(a.timer); delete self.asks[id];
     reply(!!out.ok, String(out.message || ''), out);
   }
-  this.asks[id] = { end: end, timer: setTimeout(function () { end({ message: 'TV’den yanıt gelmedi. Biraz sonra yeniden dene.' }); }, this.askWait || 60000) };
+  this.asks[id] = { end: end, timer: setTimeout(function () { end({ message: self.t('No answer from the TV. Try again in a moment.') }); }, this.askWait || 60000) };
   if (q.op !== 'play') return this.emit('ask', q);
-  this.toUi('ask', q, function (ok) { if (!ok) end({ message: 'NvzTV öne gelemedi. TV’de elle aç.' }); });
+  this.toUi('ask', q, function (ok) { if (!ok) end({ message: self.t('NvzTV could not come to the front. Open it on the TV yourself.') }); });
 };
 Service.prototype.flush = function () {
   var q = this.pending;
@@ -745,8 +741,8 @@ Service.prototype.flush = function () {
 
 Service.prototype.open = function (text, reply) {
   var self = this;
-  var link = classify(text);
-  if (!link) return reply(false, 'Gönderilecek bir link bulamadım.');
+  var link = classify(text, this.store.data.apps);
+  if (!link) return reply(false, this.t('I found no link to send.'));
   var item = { url: link.url, kind: link.kind, title: link.title || null, at: Date.now() };
 
   function finish(ok, message) {
@@ -762,28 +758,27 @@ Service.prototype.open = function (text, reply) {
 
   if (link.kind === 'youtube') {
     return this.youtubeApp(link, function (ok) {
-      if (ok) return finish(true, 'YouTube’da açılıyor.');
+      if (ok) return finish(true, self.t('Opening on YouTube.'));
       self.dialYoutube(link, function (ok1) {
-        if (ok1) return finish(true, 'YouTube’da açılıyor.');
-        self.browser(link.url, function (ok2) { finish(ok2, ok2 ? 'TV tarayıcısında açılıyor.' : 'YouTube açılamadı. TV açık mı?'); });
+        if (ok1) return finish(true, self.t('Opening on YouTube.'));
+        self.browser(link.url, function (ok2) { finish(ok2, self.t(ok2 ? 'Opening in the TV browser.' : 'YouTube could not be opened. Is the TV on?')); });
       });
     });
   }
   if (link.kind === 'video') {
-    return this.toUi('play', { url: link.url }, function (ok) { finish(ok, ok ? 'Video TV’de açılıyor.' : 'NvzTV açılamadı. TV’de bir kez elle aç.'); });
+    return this.toUi('play', { url: link.url }, function (ok) { finish(ok, self.t(ok ? 'The video is opening on the TV.' : 'NvzTV could not be opened. Open it on the TV yourself.')); });
   }
   if (link.kind === 'playlist') {
     this.setPlaylist(makePlaylist({ url: link.url }));
-    return finish(true, 'IPTV listesi TV’ye eklendi.');
+    return finish(true, self.t('The IPTV list was added to the TV.'));
   }
   if (link.kind === 'app') {
-    var app = APPS[link.app];
-    return this.launch(app.id, function (ok) {
-      finish(ok, ok ? app.name + ' açıldı. İçeriği orada seçmen gerekiyor.' : app.name + ' açılamadı.');
+    return this.launch(link.app.id, function (ok) {
+      finish(ok, self.t(ok ? '{name} is open. Choose the title there.' : '{name} could not be opened.', { name: link.app.name }));
     });
   }
   this.browser(link.url, function (ok) {
-    finish(ok, ok ? (link.kind === 'search' ? 'TV’de Google’da aranıyor.' : 'TV tarayıcısında açılıyor.') : 'TV tarayıcısı açılamadı.');
+    finish(ok, self.t(ok ? (link.kind === 'search' ? 'Searching Google on the TV.' : 'Opening in the TV browser.') : 'The TV browser could not be opened.'));
   });
 };
 
@@ -799,8 +794,8 @@ Service.prototype.dialYoutube = function (link, done) {
 /* 2022 TV'ler kendi içinden gelen DIAL isteğini 401 ile reddediyor; YouTube'u TV'nin kendi komutuyla, video adresini vererek açarız. */
 Service.prototype.youtubeApp = function (link, done) {
   this.home.expect();
-  this.used('111299001912');
-  var tz = this.tizen, ids = ['9Ur5IzDKqV.TizenYouTube', '111299001912'];
+  var tz = this.tizen, ids = (this.store.data.apps || []).filter(function (a) { return fold(a.name) === 'youtube'; }).map(function (a) { return a.id; });
+  if (ids.length) this.used(ids[0]);
   if (!tz) return done(false);
   var values = (link.id ? ['v=' + link.id] : []).concat(link.list ? ['list=' + link.list] : [], link.t ? ['t=' + link.t] : []).join('&');
   (function next(i) {
@@ -830,15 +825,15 @@ Service.prototype.launch = function (id, done) {
 Service.prototype.browser = function (link, done) {
   var self = this;
   this.home.expect();
-  this.used('org.tizen.browser');
+  this.used(BROWSER);
   function viaRemote() {
-    self.remote.send([{ method: 'ms.channel.emit', params: { event: 'ed.apps.launch', to: 'host', data: { appId: 'org.tizen.browser', action_type: 'NATIVE_LAUNCH', metaTag: link } } }],
+    self.remote.send([{ method: 'ms.channel.emit', params: { event: 'ed.apps.launch', to: 'host', data: { appId: BROWSER, action_type: 'NATIVE_LAUNCH', metaTag: link } } }],
       function (state) { done(state === 'ok'); });
   }
   if (!this.tizen) return viaRemote();
   try {
     var ctl = new this.tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', link);
-    this.tizen.application.launchAppControl(ctl, 'org.tizen.browser', function () { done(true); }, viaRemote);
+    this.tizen.application.launchAppControl(ctl, BROWSER, function () { done(true); }, viaRemote);
   } catch (e) { viaRemote(); }
 };
 

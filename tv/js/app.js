@@ -13,8 +13,8 @@
     wake() {
       try {
         const pkg = tz.application.getCurrentApplication().appInfo.packageId;
-        tz.application.launchAppControl(new tz.ApplicationControl('http://tizen.org/appcontrol/operation/service'), pkg + '.Service', () => {}, e => { this.problem = 'Telefon bağlantısı başlatılamadı: ' + e.message; S.app.changed(); });
-      } catch (e) { this.problem = 'Telefon bağlantısı başlatılamadı: ' + e.message; }
+        tz.application.launchAppControl(new tz.ApplicationControl('http://tizen.org/appcontrol/operation/service'), pkg + '.Service', () => {}, e => { this.problem = S.t('The phone link could not start: {why}', { why: e.message }); S.app.changed(); });
+      } catch (e) { this.problem = S.t('The phone link could not start: {why}', { why: e.message }); }
     },
     connect() {
       const es = new EventSource(this.base + '/ui/events');
@@ -30,27 +30,32 @@
         const mine = S.app.playlist;
         if (d.playlist && JSON.stringify(d.playlist) !== JSON.stringify(mine)) S.app.setPlaylist(d.playlist);
         else if (!d.playlist && mine) this.savePlaylist(mine);
+        S.apps.told = ''; S.apps.tell(); const W = S.weather, own = S.db.get('place', null);
+        if (this.due) this.savePlace(this.due); else if (d.place) { if (JSON.stringify(d.place) !== JSON.stringify(own)) W.move(d.place); } else if (own) this.savePlace(own);
         this.push(); S.app.changed();
       });
       on('links', d => { this.links = d; S.app.changed(); });
-      on('playlist', d => { S.app.setPlaylist(d, true); S.toast('IPTV listesi eklendi: ' + d.name); });
+      on('playlist', d => { S.app.setPlaylist(d, true); S.toast(S.t('IPTV list added: {name}', { name: d.name })); });
+      on('place', d => { this.due = null; S.weather.move(d); const v = S.app.detail; if (v && v.city) S.app.close(); S.app.changed(); S.toast(S.t('The weather is now for {place}.', { place: d.name })); });
       on('play', d => S.player.open({ id: 'l:' + d.url, kind: 'link', name: decode(d.url), urls: [d.url] }));
       on('subtitle', d => S.player.external(d.name, Uint8Array.from(atob(d.data), c => c.charCodeAt(0))));
       on('home', () => S.app.home());
       on('sleep', d => S.app.asleep(d.at));
-      on('sleep-soon', () => S.toast('TV 1 dakika içinde kapanacak. Vazgeçmek için üst menüden Güç’e gir.', 15000));
+      on('sleep-soon', () => S.toast(S.t('The TV turns off within a minute. To cancel, open Power in the top menu.'), 15000));
       on('text', d => S.app.text(d.text));
       on('ask', d => S.desk.answer(d)); // telefondaki film ve dizi listesi
       on('cmd', d => { if (S.player.active) { if (d.cmd === 'sub') S.player.setSub(d.id); if (d.cmd === 'audio') S.player.setAudio(d.id); S.player.refreshBar(); } });
     },
+    /* Servise ulaşılamazsa bir sonraki bağlantıda yeniden denenir; yoksa servisteki eski şehir geri gelirdi. */
+    savePlace(p) { this.due = p; this.post('/ui/place', p).then(() => { if (this.due === p) this.due = null; }).catch(() => {}); },
     post(path, data) { return fetch(this.base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()); },
     state(playing) { this.playing = playing; this.push(); },
-    push() { if (this.info) this.post('/ui/state', { visible: !document.hidden, playing: this.playing }).then(r => { const u = r.used || {}; Object.keys(u).forEach(id => S.apps.used({ id }, u[id])); if (!document.hidden) S.apps.sort(); }).catch(() => {}); },
+    push() { if (this.info) this.post('/ui/state', { visible: !document.hidden, playing: this.playing, lang: S.lang }).then(r => { const u = r.used || {}; Object.keys(u).forEach(id => S.apps.used({ id }, u[id])); if (!document.hidden) S.apps.sort(); }).catch(() => {}); },
     savePlaylist(pl) { this.post('/ui/playlist', { playlist: pl }).catch(() => {}); },
     home(on) { this.post('/ui/home', { on }).catch(() => {}); },
     /* Home tuşu: TV bu tuşu uygulamalara vermiyor, yalnızca Samsung ekranını açıyor. Sayfa, öndeki uygulamayı kendisi izler ve Samsung ekranını
        görür görmez öne gelir; servis (/ui/front) bunu yedekler. Saat bir işçide döner, çünkü arkadaki sayfanın kendi sayacı saniyede bire düşüyor. */
-    HOME: 'com.samsung.tv.csfs', stay: 0,
+    HOME: S.TV.home, stay: 0,
     watch() {
       const front = () => { try { return webapis.appcommon.getForegroundAppId() || ''; } catch (e) { return ''; } }; let was = '', at = 0, ticker = null, gone = 0, rest = false, tried = 0, homing = 0, on = false;
       /* Ana sayfayı çizmek TV'de 0,2 sn sürüyor ve öne gelişi geciktiriyor: önce öne gelinir, sonra çizilir. */
@@ -75,7 +80,7 @@
     },
     /* Servise haber: birazdan öne gelen uygulamayı biz açıyoruz, Home tuşu sanma. */
     expect(stay) { return Promise.race([this.post('/ui/expect', { stay: !!stay }), new Promise(r => setTimeout(r, 300))]); },
-    open(u) { this.post('/ui/open', { u }).then(r => S.toast(r.message)).catch(() => S.toast('Link açılamadı.')); },
+    open(u) { this.post('/ui/open', { u }).then(r => S.toast(r.message)).catch(() => S.toast(S.t('The link could not be opened.'))); },
     clear() { this.links = []; this.post('/ui/clear-links', {}).catch(() => {}); S.app.changed(); },
     address(page) { const i = this.info; return i && i.ips.length ? 'http://' + i.ips[0] + ':' + i.port + '/?k=' + i.token + (page ? '#' + page : '') : null; }
   };
@@ -85,7 +90,7 @@
   S.sure = {
     el: null,
     open(o) {
-      if (this.el) return; const no = S.btn('go', [S.icon('close'), S.el('span', { text: 'Hayır' })], () => this.shut()), yes = S.btn('go', [S.icon(o.icon), S.el('span', { text: o.yes })], () => { this.shut(); o.run(); });
+      if (this.el) return; const no = S.btn('go', [S.icon('close'), S.el('span', { text: S.t('No') })], () => this.shut()), yes = S.btn('go', [S.icon(o.icon), S.el('span', { text: o.yes })], () => { this.shut(); o.run(); });
       this.el = S.el('div', { id: 'sure', role: 'alertdialog', 'aria-label': o.title }, S.el('div', { class: 'box' }, [S.el('h1', { text: o.title }), o.text ? S.el('p', { text: o.text }) : null, S.el('div', { class: 'gos' }, [no, yes])]));
       this.at = Date.now(); document.body.appendChild(this.el); S.focus(no);
     },
@@ -98,7 +103,7 @@
   };
 
   /* ---- Kabuk: üstte cam menü, altında seçili bölüm, üstüne açılan film/dizi sayfası ---- */
-  const TABS = [['apps', 'Uygulamalar', 'Apps'], ['live', 'Canlı TV', 'Live'], ['vod', 'Filmler', 'Films'], ['series', 'Diziler', 'Series'], ['search', 'Ara', 'Search'], ['phone', 'Telefon', 'Phone'], ['setup', 'Ayarlar', 'Setup'], ['power', 'Güç', 'Power']];
+  const TABS = [['apps', S.t('Apps'), 'Apps'], ['live', S.t('Live TV'), 'Live'], ['vod', S.t('Movies'), 'Films'], ['series', S.t('Series'), 'Series'], ['search', S.t('Search'), 'Search'], ['phone', S.t('Phone'), 'Phone'], ['setup', S.t('Settings'), 'Setup'], ['power', S.t('Power'), 'Power']];
   const NEEDS = ['live', 'vod', 'series', 'search'];
   const el = S.el, root = document.getElementById('root');
   const main = el('main', {}), over = el('div', { id: 'over' });
@@ -155,30 +160,30 @@
     text(t) {
       S.sure.shut(true); S.splash.end(); S.cat.close(true); if (S.player.active) return;
       if (this.detail && this.detail.text) return this.detail.text(t);
-      if (!this.source) return S.toast('Arama için önce IPTV listeni ekle.');
+      if (!this.source) return S.toast(S.t('Add your IPTV list first to search.'));
       if (this.detail) this.close();
       this.tab(4); this.zone = 'page'; document.body.classList.add('in'); this.page.text(t);
     },
     launch(id, name) {
-      if (!tz) return S.toast(name + ' yalnızca TV’de açılır.');
-      const bad = () => S.toast(name + ' açılamadı. TV’de yüklü mü?');
+      if (!tz) return S.toast(S.t('{name} opens only on the TV.', { name }));
+      const bad = () => S.toast(S.t('{name} could not be opened. Is it installed on the TV?', { name }));
       const go = () => { try { tz.application.launch(id, () => {}, bad); } catch (e) { bad(); } };
       S.link.expect().then(go, go);
     },
-    samsung() { if (!tz) return S.toast('Samsung ana ekranı yalnızca TV’de açılır.'); S.link.stay = Date.now() + 10000; const go = () => { try { tz.application.launch('com.samsung.tv.csfs', () => {}, () => this.hide()); } catch (e) { this.hide(); } }; S.link.expect(true).then(go, go); },
+    samsung() { if (!tz) return S.toast(S.t('The Samsung home screen opens only on the TV.')); S.link.stay = Date.now() + 10000; const go = () => { try { tz.application.launch(S.TV.home, () => {}, () => this.hide()); } catch (e) { this.hide(); } }; S.link.expect(true).then(go, go); },
     /* Home tuşuyla gelindi: ne açıksa kapat, ana menüye dön. */
     home() { S.sure.shut(true); S.cat.close(true); if (S.player.item) S.player.close(); while (this.detail) this.close(); clearTimeout(this.wait); this.tab(0); this.page.top(); this.toNav(); },
     /* Güç ve uyku: işi servis yapar, burası yalnızca ister ve kalan süreyi gösterir. */
-    power(what) { return S.link.post('/ui/power', { what }).then(r => { if (r.message) S.toast(r.message, 9000); }, () => S.toast('TV’nin servisine ulaşılamadı.')); },
+    power(what) { return S.link.post('/ui/power', { what }).then(r => { if (r.message) S.toast(r.message, 9000); }, () => S.toast(S.t('The service on the TV cannot be reached.'))); },
     relaunch() { if (!tz) return location.reload(); this.power('relaunch').then(() => { try { tz.application.getCurrentApplication().exit(); } catch (e) { location.reload(); } }); },
-    sleep(min) { S.link.post('/ui/sleep', { min }).then(r => { this.asleep(r.at); S.toast(r.message || 'TV ' + this.sleepLeft() + ' sonra kapanacak.', 6000); }, () => S.toast('TV’nin servisine ulaşılamadı.')); },
+    sleep(min) { S.link.post('/ui/sleep', { min }).then(r => { this.asleep(r.at); S.toast(r.message || S.t('The TV turns off in {time}.', { time: this.sleepLeft() }), 6000); }, () => S.toast(S.t('The service on the TV cannot be reached.'))); },
     asleep(at) { this.sleepAt = at || 0; this.tick(); if (this.page && this.page === this.pages.power) this.page.update(); },
-    sleepLeft() { const m = Math.ceil(((this.sleepAt || 0) - Date.now()) / 60000); return m > 0 ? m + ' dk' : ''; },
+    sleepLeft() { const m = Math.ceil(((this.sleepAt || 0) - Date.now()) / 60000); return m > 0 ? S.t('{n} min', { n: m }) : ''; },
     /* Yalnızca gizlenmek yetmez: arkadan Samsung ekranı çıkınca Home'a basıldı sanılıp NvzTV yeniden açılıyordu. samsung() bunun isteyerek olduğunu bildirir. */
-    leave() { S.sure.open({ title: 'NvzTV kapansın mı?', text: 'TV’nin kendi ana ekranı açılır.', yes: 'Evet, kapat', icon: 'power', run: () => this.samsung() }); },
+    leave() { S.sure.open({ title: S.t('Close NvzTV?'), text: S.t('The TV’s own home screen opens.'), yes: S.t('Yes, close'), icon: 'power', run: () => this.samsung() }); },
     hide() { if (tz) { try { tz.application.getCurrentApplication().hide(); } catch (e) { /* ana ekranda kal */ } } },
     fx() { S.lite = S.prefs.fx === 'lite' || (S.prefs.fx === 'auto' && Date.now() - S.db.get('slowAt', 0) < 14 * 864e5); document.body.classList.toggle('lite', S.lite); S.sky.paint(); },
-    tick() { const z = this.sleepLeft(), t = tabs[TABS.length - 1]; if (t.zz !== z) { t.zz = z; t.classList.toggle('zz', !!z); t.replaceChild(S.icon(z ? 'moon' : 'power'), t.firstChild); t.lastChild.textContent = z || 'Güç'; this.slide(); if (this.page && this.page === this.pages.power) this.page.update(); } const d = new Date(), a = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }), b = d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }); if (clock.said === a + b) return; clock.said = a + b; clock.day = b; clock.textContent = ''; clock.appendChild(el('b', { text: a })); clock.appendChild(el('span', { text: b })); },
+    tick() { const z = this.sleepLeft(), t = tabs[TABS.length - 1]; if (t.zz !== z) { t.zz = z; t.classList.toggle('zz', !!z); t.replaceChild(S.icon(z ? 'moon' : 'power'), t.firstChild); t.lastChild.textContent = z || S.t('Power'); this.slide(); if (this.page && this.page === this.pages.power) this.page.update(); } const d = new Date(), a = S.hm(d), b = S.date(d, { weekday: 'long', day: 'numeric', month: 'long' }); if (clock.said === a + b) return; clock.said = a + b; clock.day = b; clock.textContent = ''; clock.appendChild(el('b', { text: a })); clock.appendChild(el('span', { text: b })); },
     chip() { const w = S.weather.data; chip.textContent = ''; if (w) { chip.appendChild(S.wicon(w.now.code, w.now.day)); chip.appendChild(el('b', { text: Math.round(w.now.t) + '°' })); } },
     navKey(k) {
       const cat = document.activeElement === S.cat.el;
@@ -241,7 +246,7 @@
     for (const k of ['MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'MediaRewind', 'MediaFastForward', 'ChannelUp', 'ChannelDown', 'ColorF0Red', 'ColorF2Yellow', 'Caption']) { try { tz.tvinputdevice.registerKey(k); } catch (e) { /* bu kumandada yok */ } }
   }
 
-  document.body.insertBefore(S.sky.el, root);
+  document.documentElement.lang = S.lang; document.body.insertBefore(S.sky.el, root);
   [nav, main, over].forEach(x => root.appendChild(x)); S.cat.start();
   app.source = S.makeSource(app.playlist);
   app.fx(); app.tick(); app.tab(0); app.toNav();
@@ -251,7 +256,7 @@
   S.weather.on(() => { app.chip(); if (nav.offsetWidth && app.at >= 0) app.slide(); }); app.chip(); // ilk kurulumda hava sonradan gelir: menü yeniden ölçülmezse saat ekrandan taşıyor
   /* TV uygulama listesini saniyeler içinde verir; açılış onu değil, yalnızca bilinen listenin logolarını bekler. */
   S.splash.run(() => Promise.all(Object.values(S.apps.icons))).then(() => S.apps.load()).then(() => S.latest.load()); setInterval(() => { if (!document.hidden && !S.player.item) S.latest.load(); }, 30 * 60e3);
-  S.weather.load(); setInterval(() => { if (!document.hidden) S.weather.load(); }, 20 * 60e3); setInterval(() => S.sky.paint(), 5 * 60e3);
+  S.weather.load().then(() => S.logos.load()); setInterval(() => { if (!document.hidden) S.weather.load(); }, 20 * 60e3); setInterval(() => S.sky.paint(), 5 * 60e3);
   setTimeout(() => measure(0), 7000);
   link.start(); link.watch(); S.fresh.start();
 })();

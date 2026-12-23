@@ -9,11 +9,11 @@
     const t = setTimeout(() => ctl.abort(), ms || TIMEOUT);
     try {
       const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'Sunucu bu hesabı kabul etmedi (' + r.status + ').' : 'Sunucu hata verdi (' + r.status + ').');
+      if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? S.t('The server did not accept this account ({code}).', { code: r.status }) : S.t('The server returned an error ({code}).', { code: r.status }));
       return r;
     } catch (e) {
-      if (e.name === 'AbortError') throw new Error('Sunucu yanıt vermedi. Biraz sonra tekrar dene.');
-      if (e instanceof TypeError) throw new Error('Sunucuya bağlanılamadı. Adresi ve interneti kontrol et.');
+      if (e.name === 'AbortError') throw new Error(S.t('The server did not answer. Try again in a moment.'));
+      if (e instanceof TypeError) throw new Error(S.t('Could not reach the server. Check the address and your internet connection.'));
       throw e;
     } finally { clearTimeout(t); }
   }
@@ -28,7 +28,7 @@
     put('plot', String(i.plot || i.description || '').trim()); put('genre', String(i.genre || '').split(/[,/]/).map(s => s.trim()).filter(Boolean).slice(0, 3).join(', '));
     put('year', (String(i.releasedate || i.releaseDate || i.release_date || i.year || '').match(/\d{4}/) || [])[0]); put('rating', score(i.rating));
     put('length', minutes(i.duration_secs || i.duration)); put('director', names(i.director, 2)); put('cast', names(i.cast || i.actors, 5));
-    put('trailer', /^[\w-]{11}$/.test(i.youtube_trailer || '') ? i.youtube_trailer : ''); put('back', /^https?:/i.test(back || '') ? back : '');
+    put('country', String(i.country || '').trim()); put('trailer', /^[\w-]{11}$/.test(i.youtube_trailer || '') ? i.youtube_trailer : ''); put('back', /^https?:/i.test(back || '') ? back : '');
     if (Array.isArray(i.subtitles) && i.subtitles.length) out.langs = Array.from(new Set(i.subtitles.map(s => s && s.language).filter(Boolean)));
     return out;
   }
@@ -38,12 +38,13 @@
   /* ----- Büyük listeler: gerçek bir listede 25 bin film 30 MB tutuyor. Hepsi ayrı bir iş parçacığında durur, ekrana yalnızca
      gösterilecek parça gelir. Bu işlev metne çevrilip orada çalıştırılır: dışarıdaki hiçbir şeyi kullanamaz. ----- */
   function engine() {
-    const K = {}, fold = s => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    const K = {}, fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
     const list = (v, n) => Array.from(new Set(String(v || '').split(/[,/]/).map(s => s.trim()).filter(Boolean))).slice(0, n).join(', ');
-    const adult = /adult|yetiskin|xxx|\+18|18\+/;
+    let rules = [], adult = /xxx|\+18|18\+/; const kinds_ = new Map(); // tanınan sözcükler 'words' ile gelir (util.js, S.rules)
+    const genre = g => { if (!kinds_.has(g)) { const f = fold(g.split('&')[0]).trim(), hit = rules.find(r => r[1].test(f)); kinds_.set(g, hit ? hit[0] : g); } return kinds_.get(g); };
     /* Kanal adı: "TR.TRT 1 4K vɪᴘ" → TRT 1 ve 4K. "[(TR SPOR)VIP PACK]" gibi satırlar kanal değil, sağlayıcının ara başlığı. */
     const divider = /^\s*(\[\(.*|[#=*_|•●►▬═-]{2,}.*)$/, mark = /(?:^|\s)(8K|4K|UHD|FHD|HD|SD|HEVC|H\.?265|RAW|50 ?FPS)(?=\s|$)/gi;
-    const channel = raw => { let q = ''; const n = String(raw || '').replace(/\S*[ᴀ-ᵥɪʙ-ʟɴʀꜰ]{2,}\S*/g, ' ').replace(/\bVIP\b/gi, ' ').replace(/^\s*[A-Z]{2,3}\s*[.:|]\s*/, '').replace(mark, (m, t) => { q = q || t.toUpperCase().replace('UHD', '4K').replace('FHD', 'Full HD'); return ' '; }).replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim(); return { name: n || String(raw || 'Adsız'), q }; };
+    const channel = raw => { let q = ''; const n = String(raw || '').replace(/\S*[ᴀ-ᵥɪʙ-ʟɴʀꜰ]{2,}\S*/g, ' ').replace(/\bVIP\b/gi, ' ').replace(/^\s*[A-Z]{2,3}\s*[.:|]\s*/, '').replace(mark, (m, t) => { q = q || t.toUpperCase().replace('UHD', '4K').replace('FHD', 'Full HD'); return ' '; }).replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim(); return { name: n || String(raw || '?'), q }; };
     /* Sağlayıcı bazı kanallara başkasının akışını bağlamış (beIN Movies Turk ← 24.tr). Akışın adı kanalın adına hiç benzemiyorsa gösterilmez. */
     const core = s => fold(s).replace(/[^a-z0-9]/g, ''), own = (id, name) => {
       const a = core(String(id).replace(/\.\w{2,3}$/, '')), b = core(name); if (!a || !b || /^\d{4,}$/.test(a) || a.includes(b) || b.includes(a)) return !!a;
@@ -52,8 +53,8 @@
     const film = (name, year) => { const m = String(name).match(/^(.*\S)\s*[([](\d{4})[)\]]\s*$/); return { name: m ? m[1] : String(name), year: (String(year || '').match(/\d{4}/) || [])[0] || (m ? m[2] : undefined) }; };
     const make = {
       live: s => (divider.test(s.name || '') ? null : Object.assign({ id: 'x:live:' + s.stream_id, sid: s.stream_id, num: s.num, logo: s.stream_icon, epg: own(s.epg_channel_id || '', channel(s.name).name) }, channel(s.name))),
-      vod: s => Object.assign({ id: 'x:vod:' + s.stream_id, sid: s.stream_id, logo: s.stream_icon, added: +s.added || 0, rating: +s.rating || 0, genre: list(s.genre, 3), plot: String(s.plot || '').trim().slice(0, 420), length: +s.episode_run_time || 0, director: list(s.director, 2), cast: list(s.cast, 5), trailer: s.youtube_trailer, ext: s.container_extension || 'mp4' }, film(s.title || s.name || 'Adsız', s.year || s.release_date)),
-      series: s => Object.assign({ id: 'x:series:' + s.series_id, sid: s.series_id, logo: s.cover, back: [].concat(s.backdrop_path || [])[0], added: +s.last_modified || 0, rating: +s.rating || 0, genre: list(s.genre, 3), plot: String(s.plot || '').trim().slice(0, 420), director: list(s.director, 2), cast: list(s.cast, 5), trailer: s.youtube_trailer }, film(s.title || s.name || 'Adsız', s.year || s.releaseDate || s.release_date))
+      vod: s => Object.assign({ id: 'x:vod:' + s.stream_id, sid: s.stream_id, logo: s.stream_icon, added: +s.added || 0, rating: +s.rating || 0, genre: list(s.genre, 3), plot: String(s.plot || '').trim().slice(0, 420), length: +s.episode_run_time || 0, director: list(s.director, 2), cast: list(s.cast, 5), trailer: s.youtube_trailer, ext: s.container_extension || 'mp4' }, film(s.title || s.name || '?', s.year || s.release_date)),
+      series: s => Object.assign({ id: 'x:series:' + s.series_id, sid: s.series_id, logo: s.cover, back: [].concat(s.backdrop_path || [])[0], added: +s.last_modified || 0, rating: +s.rating || 0, genre: list(s.genre, 3), plot: String(s.plot || '').trim().slice(0, 420), director: list(s.director, 2), cast: list(s.cast, 5), trailer: s.youtube_trailer }, film(s.title || s.name || '?', s.year || s.releaseDate || s.release_date))
     };
     const clean = i => { i.rating = i.rating > 0 && i.rating <= 10 ? Math.round(i.rating * 10) / 10 : 0; for (const k in i) if (i[k] === '' || i[k] === undefined || i[k] === null || i[k] === 0) delete i[k]; return i; };
     function put(kind, items, cats) {
@@ -64,9 +65,10 @@
     const ORDER = { panel: (a, b) => a.at - b.at, fresh: (a, b) => (b.added || 0) - (a.added || 0) || a.at - b.at, best: (a, b) => (b.rating || 0) - (a.rating || 0) || (b.added || 0) - (a.added || 0), year: (a, b) => (b.year || 0) - (a.year || 0) || (b.added || 0) - (a.added || 0), name: (a, b) => (a.key = a.key || fold(a.name)).localeCompare(b.key = b.key || fold(b.name)) };
     /* Aynı filmin iki kopyası (farklı dosya) yan yana gösterilmez. */
     const single = l => { const had = new Set(); return l.filter(i => { const k = (i.key || (i.key = fold(i.name))) + '|' + (i.year || ''); return had.has(k) ? false : had.add(k); }); };
-    const SAME = { 'Bilim Kurgu': 'Bilim-Kurgu', Drama: 'Dram', 'Aksiyon & Macera': 'Aksiyon', Action: 'Aksiyon', Comedy: 'Komedi', Crime: 'Suç', Adventure: 'Macera' }, tags = i => i.tags || (i.tags = Array.from(new Set(String(i.genre || '').split(', ').filter(Boolean).map(g => SAME[g] || g))));
+    const split = g => Array.from(new Set(String(g || '').split(', ').filter(Boolean).map(genre))), tags = i => i.tags || (i.tags = split(i.genre)); // "Dram", "Drama" ve "Drama & Suspense" aynı tür
     const out = l => l.map(i => { const o = Object.assign({}, i); delete o.at; delete o.key; delete o.shut; delete o.tags; return o; });
     return function (m) {
+      if (m.op === 'words') { rules = m.rules.map(r => [r[0], new RegExp(r[1], 'u')]); if (m.adult) adult = new RegExp(m.adult, 'u'); kinds_.clear(); return true; }
       if (m.op === 'load') {
         let raw = JSON.parse(m.text !== undefined ? m.text : new TextDecoder().decode(m.buf)); m.buf = m.text = null; if (!Array.isArray(raw)) raw = Object.values(raw || {});
         const items = [], once = new Map(); for (let n = 0; n < raw.length; n++) { const s = raw[n], i = s && make[m.kind](s); raw[n] = null; if (!i) continue; i.kind = m.kind; i.cats = [s.category_id].concat(s.category_ids || []).filter(c => c !== null && c !== undefined).map(String); const same = once.get(i.id); if (same) { same.cats = same.cats.concat(i.cats); continue; } once.set(i.id, i); items.push(clean(i)); } /* sağlayıcı aynı filmi her kategorisi için bir daha yazıyor */
@@ -88,12 +90,13 @@
       /* Eski kayıtlar: önce numarası, yoksa adı ve yılı tutan film */
       if (m.op === 'get') return m.want.map(w => { const f = film(w.name || ''), n = fold(f.name), hit = (w.sid && k.items.find(i => String(i.sid) === w.sid)) || k.items.find(i => (i.key || (i.key = fold(i.name))) === n && (!f.year || !i.year || i.year === f.year)); return hit ? out([hit])[0] : null; });
       if (m.op === 'one') { const i = k.items.find(x => x.id === m.id); return i ? out([i])[0] : null; }
-      if (m.op === 'like') { const own = new Set(String(m.genre || '').split(', ').filter(Boolean)), near = i => String(i.genre || '').split(', ').filter(g => own.has(g)).length; return own.size ? out(single(open).filter(i => i.id !== m.id && i.logo && i.rating >= 6 && near(i) >= Math.min(2, own.size)).map(i => { i.near = near(i) * 2 + i.rating / 2 + (m.year && i.year ? Math.max(0, 2 - Math.abs(i.year - m.year) / 4) : 0); return i; }).sort((a, b) => b.near - a.near).filter(i => fold(i.name) !== m.name)).slice(0, m.n) : []; }
+      if (m.op === 'like') { const own = new Set(split(m.genre)), near = i => tags(i).filter(g => own.has(g)).length; return own.size ? out(single(open).filter(i => i.id !== m.id && i.logo && i.rating >= 6 && near(i) >= Math.min(2, own.size)).map(i => { i.near = near(i) * 2 + i.rating / 2 + (m.year && i.year ? Math.max(0, 2 - Math.abs(i.year - m.year) / 4) : 0); return i; }).sort((a, b) => b.near - a.near).filter(i => fold(i.name) !== m.name)).slice(0, m.n) : []; }
       if (m.op === 'find') { const ws = [m.q].concat(m.also || []).map(q => fold(q).split(/[\s:.,-]+/).filter(Boolean)).filter(w => w.length), w = ws[0] || ['']; return out(open.filter(i => { const n = i.key || (i.key = fold(i.name)); return ws.some(w => w.every(x => n.includes(x))); }).sort((a, b) => b.key.startsWith(w[0]) - a.key.startsWith(w[0]) || (b.added || 0) - (a.added || 0) || a.at - b.at).reduce((l, i) => { if (m.kind === 'live' || !l.had.has(i.key + i.year)) { l.had.add(i.key + i.year); l.push(i); } return l; }, Object.assign([], { had: new Set() })).slice(0, m.n)); }
       return [];
     };
   }
   S.engine = engine;
+  const ADULT = Object.keys(S.LANGS).map(l => (S.LANGS[l].words || {}).Adult).filter(Boolean).join('|') || 'xxx', shy = name => new RegExp(ADULT, 'u').test(S.fold(name)); S.WORDS = { op: 'words', rules: S.rules, adult: ADULT };
 
   /* İki kaynağın ortak yüzü: soruları iş parçacığına (yoksa buradaki kopyasına) sorar. */
   class Base {
@@ -103,8 +106,9 @@
         try {
           if (window.Worker && window.Blob && this.far) this.worker = new Worker(URL.createObjectURL(new Blob(['var f=(' + engine + ')();onmessage=function(e){var o;try{o={id:e.data.id,r:f(e.data.m)}}catch(x){o={id:e.data.id,x:String(x)}}postMessage(o)}'], { type: 'text/javascript' })));
         } catch (e) { this.worker = null; }
-        if (this.worker) this.worker.onmessage = e => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (j) e.data.x ? j.no(new Error('Liste okunamadı.')) : j.ok(e.data.r); };
+        if (this.worker) this.worker.onmessage = e => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (j) e.data.x ? j.no(new Error(S.t('The list could not be read.'))) : j.ok(e.data.r); };
         else this.near = engine();
+        if (this.worker) this.worker.postMessage({ id: 0, m: S.WORDS }); else this.near(S.WORDS);
       }
       if (!this.worker) return new Promise(ok => ok(this.near(m)));
       return new Promise((ok, no) => { const id = ++this.n; this.jobs.set(id, { ok, no }); this.worker.postMessage({ id, m }, move || []); });
@@ -115,11 +119,13 @@
     async items(kind, cat) { return (await this.page(kind, cat, 0, 0)).items; }
     async newest(kind, n) { await this.ready(kind); return (await this.ask({ op: 'newest', kind, n: n || 20 })).map(i => this.fit(i)); }
     async one(kind, id) { await this.ready(kind); const i = await this.ask({ op: 'one', kind, id }); return i ? this.fit(i) : null; }
-    async find(kind, q, n) { await this.ready(kind); return (await this.ask({ op: 'find', kind, q, also: kind === 'live' ? [] : S.alias(q), n: n || 60 })).map(i => this.fit(i)); }
-    /* Yerli yapım mı? Listedeki kaydın klasörlerinden ve oyuncularından anlaşılır (ek istek yapılmaz). */
+    async find(kind, q, n, also) { await this.ready(kind); return (await this.ask({ op: 'find', kind, q, also: kind === 'live' ? [] : also || [], n: n || 60 })).map(i => this.fit(i)); }
+    /* Yerli yapım mı? Ülkeyi önce sağlayıcının film bilgisi söyler, dizide TVmaze'e sorulur; ikisi de bilmiyorsa klasörün adına bakılır. Anlaşılmazsa undefined. */
     async local(it) {
+      const more = await this.details(it).catch(() => it); if (more.country) return S.isHome(more.country);
+      const far = it.kind === 'series' ? await S.origin(it.name, more.year || it.year).catch(() => undefined) : undefined; if (far !== undefined) return far;
       await this.ready(it.kind); const [full] = await this.ask({ op: 'get', kind: it.kind, want: [{ sid: String(it.sid || ''), name: it.name }] }), cats = full && full.cats || [];
-      return S.turkish(Object.assign({}, it, full), (await this.cats(it.kind)).filter(c => cats.includes(c.id)).map(c => c.name));
+      return (await this.rawCats(it.kind)).some(c => cats.includes(c.id) && S.hint(c.name) === 'Domestic') || undefined;
     }
     async like(it, n) { await this.ready(it.kind); return (await this.ask({ op: 'like', kind: it.kind, id: it.id, name: S.fold(it.name), genre: it.genre, year: +it.year || 0, n: n || 12 })).map(i => this.fit(i)); }
     /* Düz M3U'dan kalma yarım filmlerin tam kaydı bulunur; konu, puan, geniş görsel gelir. */
@@ -129,8 +135,8 @@
       old.forEach((p, x) => { const i = got[x]; if (!i) return; Object.keys(S.lib.progress).forEach(k => { if (S.lib.progress[k] === p) delete S.lib.progress[k]; }); p.item = this.fit(i); S.lib.progress[i.id] = p; n++; }); if (n) S.db.set('progress', S.lib.progress); return n;
     }
     /* Kategoriler, panelin sırasıyla; yetişkin olanlar en sonda durur ve aramaya, yenilere karışmaz. */
-    async cats(kind) { const [c, r] = await Promise.all([this.rawCats(kind), this.ready(kind)]), last = x => +/adult|yetiskin|xxx|\+18|18\+/.test(S.fold(x.name)); return c.filter(x => r.say[x.id]).map(x => Object.assign({ n: r.say[x.id] }, S.catName(x.name, kind), { id: x.id, raw: x.name })).sort((a, b) => last({ name: a.raw }) - last({ name: b.raw })); }
-    setLands(cats) { this.lands = {}; cats.forEach(c => { this.lands[c.id] = S.catName(c.name, 'live').land || 'TR'; }); }
+    async cats(kind) { const [c, r] = await Promise.all([this.rawCats(kind), this.ready(kind)]), last = x => +shy(x.name); return c.filter(x => r.say[x.id]).map(x => Object.assign({ n: r.say[x.id] }, S.catName(x.name, kind), { id: x.id, raw: x.name })).sort((a, b) => last({ name: a.raw }) - last({ name: b.raw })); }
+    setLands(cats) { this.lands = {}; cats.forEach(c => { this.lands[c.id] = S.catName(c.name, 'live').land || S.country; }); }
     dress(i) { return i; }
     async renew() {} // bölümleri bir dahaki soruda sunucudan yeniden al
     end() { if (this.worker) this.worker.terminate(); this.worker = undefined; }
@@ -140,18 +146,18 @@
   class Xtream extends Base {
     constructor(p) { super(); this.p = p; this.cache = {}; this.far = true; this.at = {}; }
     url(action, extra) { return this.p.server + '/player_api.php?' + new URLSearchParams(Object.assign({ username: this.p.user, password: this.p.pass }, action ? { action } : {}, extra)); }
-    api(action, extra) { return get(this.url(action, extra), 60000).then(r => r.json()).catch(e => { throw e instanceof SyntaxError ? new Error('Sunucudan anlaşılmayan bir yanıt geldi. Adres doğru mu?') : e; }); }
+    api(action, extra) { return get(this.url(action, extra), 60000).then(r => r.json()).catch(e => { throw e instanceof SyntaxError ? new Error(S.t('The server sent something that is not a channel list. Is the address right?')) : e; }); }
     once(key, make) { return this.cache[key] || (this.cache[key] = make().catch(e => { delete this.cache[key]; throw e; })); }
     login() {
       return this.once('login', async () => {
         const r = await this.api();
         const u = r && r.user_info;
-        if (!u || String(u.auth) === '0') throw new Error('Kullanıcı adı ya da şifre yanlış.');
-        if (u.status && u.status !== 'Active') throw new Error('IPTV aboneliğin aktif değil (' + u.status + ').');
+        if (!u || String(u.auth) === '0') throw new Error(S.t('The username or password is wrong.'));
+        if (u.status && u.status !== 'Active') throw new Error(S.t('Your IPTV subscription is not active ({status}).', { status: u.status }));
         return u;
       });
     }
-    rawCats(kind) { return this.once('cats' + kind, async () => { await this.login(); return arr(await this.api({ live: 'get_live_categories', vod: 'get_vod_categories', series: 'get_series_categories' }[kind])).map(c => ({ id: String(c.category_id), name: c.category_name || 'Diğer' })); }); }
+    rawCats(kind) { return this.once('cats' + kind, async () => { await this.login(); return arr(await this.api({ live: 'get_live_categories', vod: 'get_vod_categories', series: 'get_series_categories' }[kind])).map(c => ({ id: String(c.category_id), name: c.category_name || S.t('Other') })); }); }
     ready(kind) {
       return this.once('all' + kind, async () => {
         const cats = await this.rawCats(kind), r = await get(this.url({ live: 'get_live_streams', vod: 'get_vod_streams', series: 'get_series' }[kind]), 90000), buf = await r.arrayBuffer(); if (kind === 'live') this.setLands(cats);
@@ -168,14 +174,14 @@
     async episodes(series) {
       const { server, user, pass } = this.p;
       const r = await this.once('ep' + series.sid, () => this.api('get_series_info', { series_id: series.sid }));
-      const eps = r.episodes || {}, bare = t => (/^(\d+|(bölüm|episode|part)\s*\d+|\d+\s*\.?\s*bölüm)$/i.test(t) ? '' : t);
+      const eps = r.episodes || {};
       return Object.keys(eps).sort((a, b) => a - b).map(n => ({
-        id: n, name: n + '. sezon',
+        id: n, name: S.t('Season {n}', { n }),
         items: arr(eps[n]).map(e => ({
           id: 'x:ep:' + e.id, kind: 'ep', num: e.episode_num, season: +n, series: series.name, show: slim(series),
           logo: (e.info && e.info.movie_image) || series.back || series.logo, plot: (e.info && e.info.plot) || '', length: minutes(e.info && (e.info.duration_secs || e.info.duration)), date: (e.info && (e.info.release_date || e.info.releasedate)) || '',
-          name: bare(S.cleanEpisode(e.title, series.name)) || e.episode_num + '. bölüm',
-          title: series.name + ', ' + n + '. sezon ' + e.episode_num + '. bölüm',
+          name: S.epName(S.cleanEpisode(e.title, series.name), e.episode_num),
+          title: series.name + ', ' + S.t('season {s} episode {e}', { s: n, e: e.episode_num }),
           urls: [server + '/series/' + encodeURIComponent(user) + '/' + encodeURIComponent(pass) + '/' + e.id + '.' + (e.container_extension || 'mp4')]
         }))
       }));
@@ -206,45 +212,65 @@
     }
   }
 
-  /* Türlerin ekrandaki adı */
-  const GENRE = { 'Bilim-Kurgu': 'Bilim kurgu', 'Bilim Kurgu & Fantazi': 'Bilim kurgu ve fantastik', 'Savaş & Politik': 'Savaş ve politika', 'TV film': 'TV filmleri', 'Gerçeklik': 'Gerçek hayat', Talk: 'Söyleşi', 'Vahşi Batı': 'Vahşi Batı', 'Pembe Dizi': 'Pembe dizi' };
-  S.genreName = (g, kind) => (g === '?' ? (kind === 'vod' ? 'Diğer filmler' : 'Diğer diziler') : GENRE[g] || g);
-  /* Listede film kimi zaman Türkçe, kimi zaman özgün adıyla durur: biri yazılınca ötekiyle de aranır. */
-  const TWIN = 'avengers=yenilmezler|lord of the rings=yuzuklerin efendisi|fast furious=hizli ofkeli|spider-man=orumcek adam|spiderman=orumcek adam|iron man=demir adam|ant-man=karinca adam|black panther=kara panter|black widow=kara dul|captain america=kaptan amerika|guardians of the galaxy=galaksinin koruyuculari|dark knight=kara sovalye|wonder woman=wonder woman|suicide squad=intihar timi|justice league=adalet birligi|pirates of the caribbean=karayip korsanlari|hunger games=aclik oyunlari|mission impossible=gorevimiz tehlike|star wars=yildiz savaslari|planet of the apes=maymunlar cehennemi|ice age=buz devri|toy story=oyuncak hikayesi|lion king=aslan kral|frozen=karlar ulkesi|beauty and the beast=guzel ve cirkin|how to train your dragon=ejderhani nasil egitirsin|despicable me=cilgin hirsiz|minions=minyonlar|finding nemo=kayip balik nemo|finding dory=kayip balik dori|inside out=ters yuz|monsters inc=sevimli canavarlar|incredibles=inanilmaz aile|ratatouille=ratatuy|puss in boots=cizmeli kedi|snow white=pamuk prenses|little mermaid=kucuk deniz kizi|tangled=karmakarisik|home alone=evde tek basina|scary movie=korkunc bir film|conjuring=korku seansi|insidious=ruhlar bolgesi|final destination=son durak|quiet place=sessiz bir yer|interstellar=yildizlararasi|inception=baslangic|gladiator=gladyator|godfather=baba|shawshank redemption=esaretin bedeli|green mile=yesil yol|fight club=dovus kulubu|prestige=prestij|shutter island=zindan adasi|silence of the lambs=kuzularin sessizligi|back to the future=gelecege donus|devil wears prada=seytan marka giyer|knives out=bicaklar cekildi|twilight=alacakaranlik|now you see me=sihirbazlar cetesi|expendables=cehennem melekleri|taken=takip|saw=testere|cars=arabalar|walking dead=yuruyen oluler|game of thrones=taht oyunlari|squid game=kalamar oyunu|money heist=la casa de papel'.split('|').map(p => p.split('='));
-  S.alias = q => { const f = S.fold(q).replace(/^the /, '').replace(/[^a-z0-9]+/g, ' ').trim(), fits = side => { const s = side.replace(/[^a-z0-9]+/g, ' '); return s === f || f.startsWith(s + ' ') || (f.length > 3 && s.startsWith(f)); }; return TWIN.reduce((l, [a, b]) => { if (fits(a)) l.push(b); else if (fits(b)) l.push(a); return l; }, []).filter((x, i, l) => l.indexOf(x) === i).slice(0, 4); };
+  S.genreName = (g, kind) => (g === '?' ? S.t(kind === 'vod' ? 'Other movies' : 'Other series') : S.genre(g));
 
-  /* Kategori adları sağlayıcıdan "AKSiYON-ACTION", "DE.GERMANY", "4K MOVIES vɪᴘ" gibi gelir. */
-  const LAND = { EN: 'GB', UK: 'GB', SR: 'RS' }, TOPIC = [[/^(spor|sports?)$/, 'Spor'], [/^ulusal|national/, 'Ulusal'], [/^sinema|^cinema|^movies?$/, 'Sinema'], [/^belgesel|^docu/, 'Belgesel'], [/^haber|^news/, 'Haber'], [/^cocuk|^kids?/, 'Çocuk'], [/^muzik|^music/, 'Müzik'], [/^yerel|^local/, 'Yerel'], [/^radyo|^radio/, 'Radyo']];
-  const TITLE = [[/^yeni (yuklenen|eklenen)|^son eklenen/, 'Yeni eklenenler'], [/^4k movies/, '4K filmler'], [/^3d movies/, '3D filmler'], [/^box movies/, 'Gişe filmleri'], [/^imdb top 250/, 'IMDb ilk 250'], [/^tv film/, 'TV filmleri'], [/^diziler$/, 'Yeni ve güncel'], [/^netflix/, 'Netflix'], [/^disney/, 'Disney+'], [/^amazon|^prime video/, 'Prime Video'], [/^hbo/, 'HBO Max'], [/^apple/, 'Apple TV+'], [/^turkcell|^tv\+/, 'TV+'], [/^bein/, 'beIN Connect'], [/^tabii/, 'tabii'], [/^gain/, 'GAİN'], [/^exxen/, 'Exxen'], [/^mubi/, 'MUBI'], [/^reel ?shorts/, 'ReelShorts'], [/^vahsi bati/, 'Vahşi Batı'], [/^tiyatro/, 'Tiyatro'], [/^final$/, 'Final yapanlar'], [/^adult live/, 'Yetişkin'], [/^adult/, 'Yetişkin'], [/^live webcam/, 'Canlı kameralar'], [/^sinema saloon/, 'Sinema salonu']];
+  /* "Episode 3", "3. Bölüm", "Folge 3" ad değil, numaradır: bölümün numarasıysa ekrandaki dille yazılır. */
+  const bare = (t, n) => { const m = /^(?:(\d+)|\p{L}+\.?\s*(\d+)|(\d+)\s*\.?\s*\p{L}+)$/u.exec(String(t || '').trim()); return !!m && +(m[1] || m[2] || m[3]) === +n; };
+  S.plainEp = e => !e.name || bare(e.name, e.num); S.epName = (t, n) => { const s = String(t || '').trim(); return !s || bare(s, n) ? S.t('Episode {n}', { n }) : s; };
+
+  /* Listede film kimi zaman yerel, kimi zaman özgün adıyla durur ("Avengers" / "Yenilmezler"). Öteki adı Vikipedi'nin dil bağlantılarından öğrenilir. */
+  const other = new Map(), pair = () => { const b = S.lang !== 'en' ? S.lang : S.tongue(S.country); return b && b !== 'en' ? [['en', b], [b, 'en']] : []; };
+  S.alias = q => {
+    const f = S.fold(q).trim(); if (f.length < 4) return Promise.resolve([]); if (other.has(f)) return other.get(f);
+    const base = t => t.replace(/\s*\([^)]*\)$/, '').trim(), key = t => S.fold(t).replace(/^the /, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), k = key(q);
+    const ask = async ([from, to]) => {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+      try {
+        const r = await fetch('https://' + from + '.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrlimit=8&prop=langlinks&lllimit=20&lllang=' + to + '&gsrsearch=' + encodeURIComponent('intitle:' + q + ' film'), { signal: c.signal }); if (!r.ok) throw new Error(r.status);
+        const l = (((await r.json()).query || {}).pages || []).sort((a, b) => a.index - b.index); return l.filter(p => p.langlinks && p.langlinks[0] && key(base(p.title)).startsWith(k)).map(p => base(p.langlinks[0].title));
+      } finally { clearTimeout(t); }
+    };
+    const out = Promise.all(pair().map(p => ask(p).catch(() => { other.delete(f); return []; }))).then(l => l[0].concat(l[1] || []).filter((t, i, all) => key(t).length > 2 && !key(t).startsWith(k) && all.findIndex(x => key(x) === key(t)) === i).slice(0, 5));
+    other.set(f, out); if (other.size > 200) other.delete(other.keys().next().value); return out;
+  };
+
+  /* ---- Ülke ---- Sağlayıcı ülkeyi adıyla ("Turkey", "Germany, USA") ya da koduyla yazar. Intl'ın bilmediği yazılışlar dil dosyalarında ("lands"). */
+  const REGION = /^[A-Z]{2}$/; let lands = null;
+  S.landCode = text => {
+    if (!lands) {
+      lands = {}; const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; Object.keys(S.LANGS).forEach(l => { let d; try { d = new Intl.DisplayNames([l], { type: 'region' }); } catch (e) { return; } for (const a of abc) for (const b of abc) { const n = d.of(a + b); if (n && n !== a + b && !lands[S.fold(n)]) lands[S.fold(n)] = a + b; } });
+      Object.keys(S.LANGS).forEach(l => Object.assign(lands, S.LANGS[l].lands || {}));
+    }
+    const t = String(text || '').trim(); return lands[S.fold(t)] || (REGION.test(t) && S.landName(t) ? t : '');
+  };
+  S.isHome = text => String(text).split(/[,/|]/).map(S.landCode).includes(S.country);
+  /* Dizinin ülkesi TVmaze'den: adı (biliniyorsa yılı da) tutan dizinin kanalı hangi ülkede, yoksa dili ne? */
+  S.origin = async (name, year) => {
+    const r = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name)); if (!r.ok) return undefined; const k = S.fold(name);
+    const l = (await r.json()).map(x => x.show).filter(x => S.fold(x.name) === k && (!year || !x.premiered || Math.abs(+x.premiered.slice(0, 4) - year) < 2)), at = x => ((x.network || x.webChannel || {}).country || {}).code;
+    const say = l.map(x => (at(x) ? at(x) === S.country : x.language ? S.langCode(x.language) === S.tongue(S.country) : undefined)).filter(x => x !== undefined); return say.length && say.every(x => x === say[0]) ? say[0] : undefined;
+  };
+
+  /* Kategori adları sağlayıcıdan "AKSiYON-ACTION", "DE.GERMANY", "4K MOVIES vɪᴘ" gibi gelir. Konu ya da ülke adıysa ekrandaki dille yazılır, değilse yalnızca harfleri düzeltilir. */
+  const nice = s => {
+    const k = S.topic(s); if (k) return S.t(k === 'New' ? 'Recently added' : k); const own = S.brands && S.brands.of(s); if (own && own.name) return own.name;
+    const loud = s.replace(/i/g, '') === s.replace(/i/g, '').toUpperCase() || s === s.toLowerCase(); if (!loud) return s; // sağlayıcı büyük I yerine küçük i yazıyor: "AKSiYON"
+    const w = s.split(' ').map(x => (/\d/.test(x) || (x.length < 5 && !/[aeıioöuüy]/i.test(x)) ? x.toUpperCase() : S.low(S.lang === 'tr' ? x.replace(/i/g, 'İ') : x))).join(' '); return S.up(w.charAt(0)) + w.slice(1);
+  };
   S.catName = function (raw, kind) {
     const t = String(raw || '').replace(/\S*[ᴀ-ᵥɪʙ-ʟɴʀꜰ]{2,}\S*/g, ' ').replace(/\s+/g, ' ').trim(), land = kind === 'live' && t.match(/^([A-Z]{2})\s*[.:|-]\s*(.+)$/);
-    const nice = s => { const f = S.fold(s), hit = TITLE.find(x => x[0].test(f)); if (hit) return hit[1]; if (s !== s.toUpperCase().replace(/İ/g, 'i') && s !== s.replace(/i/g, 'İ').toLocaleUpperCase('tr').replace(/İ/g, 'i') && /[a-zçğıöşü]{2}/.test(s)) return s; const w = s.replace(/I/g, 'i').toLocaleLowerCase('tr'); return w.charAt(0).toLocaleUpperCase('tr') + w.slice(1); };
     if (land) {
-      const f = S.fold(land[2]), topic = TOPIC.find(x => x[0].test(f)), code = LAND[land[1]] || land[1]; let country = '';
-      try { country = new Intl.DisplayNames(['tr'], { type: 'region' }).of(code); } catch (e) { /* eski motor */ }
-      if (code === 'TR') return { name: topic ? topic[1] : nice(land[2]), land: 'TR' };
-      if (code === 'SA') country = 'Arap ülkeleri'; if (code === 'GB') country = 'İngiltere'; if (country && country !== code) return { name: country + (topic ? ', ' + topic[1].toLocaleLowerCase('tr') : ''), land: code };
-      return { name: nice(land[2]), land: code };
+      const label = land[2].trim(), topic = S.topic(label), named = S.landCode(label), code = named || S.landCode(land[1]) || '', tongue = named ? '' : S.langName(label.length > 3 ? label : ''), name = code && S.landName(code);
+      if (code && code === S.country) return { name: named ? name : nice(label), land: code };
+      if (named) return { name, land: code }; if (tongue) return { name: tongue, land: code || undefined }; if (!name) return { name: nice(label), land: undefined };
+      return { name: name + ', ' + (topic ? S.low(nice(label)) : nice(label)), land: code };
     }
-    const two = t.match(/^(.+?)\s*-\s*[A-Z ]{3,}$/); return { name: nice(two && /^[^a-z]*$/.test(two[1].replace(/i/g, '')) ? two[1] : t) };
+    const two = t.match(/^(.+?)\s*-\s*[A-Z ]{3,}$/); return { name: nice(two && S.topic(two[1]) ? two[1] : t) };
   };
 
-  /* Kanal logosu: önce kendi ülkesinin arşivi, sonra uluslararası olanlar. "beIN SPORTS 1 Yedek" → beIN SPORTS 1 → beIN SPORTS. */
-  const LOGO_AT = 'https://cdn.jsdelivr.net/gh/tv-logo/tv-logos@main/countries/', shelf = {}, SAME = { number1: 'nr1', number1turk: 'nr1turk', '360': '360', '24': '24', kanal24: '24', tv360: '360', anadolu: 'anadoludernek', nationalgeographic: 'nationalgeographic' };
-  const plain = s => { const k = S.fold(s).replace(/[^a-z0-9]/g, ''), a = k.replace(/(hd|fhd|uhd|4k)$/, '') || k; return a.length > 4 ? a.replace(/tv$/, '') : a; };
-  const rack = land => shelf[land] || (shelf[land] = (() => { const m = new Map(), l = S.LOGOS && S.LOGOS[land]; if (l) l[2].split(' ').sort((a, b) => /-hd\b/.test(a) - /-hd\b/.test(b)).forEach(n => { const bare = n.replace(/!$/, ''), k = plain(bare.split('/').pop()); if (!m.has(k)) m.set(k, l[0] + '/' + (n === bare ? n + '-' + l[1] : bare) + '.png'); }); return m; })());
-  const WORLD = /^(bein|eurosport|natgeo|nationalgeo|discovery|dmax|tlc|bbc|cnn|cnbc|france24|aljazeera|cartoon|nick|disney|euronews|bloomberg|mtv|history|animalplanet|lovenature|viasat|filmbox|sky|dazn|boomerang|babytv|duck|travel|crime|fashion|stingray|docubox|fightbox|fastnfun|filmbox|trace|mezzo|englishclub|nasa|redbull|nba|nfl)/;
-  S.tvLogo = function (name, land) {
-    if (!S.LOGOS) return ''; let k = plain(name); const back = /^(TR|AZ)$/.test(land || 'TR') ? ['FR', 'GB', 'DE', 'US', 'NL', 'RO', 'PL'] : ['GB', 'US', 'DE', 'FR'];
-    for (let i = 0; i < 3 && k.length > 1; i++) {
-      const key = SAME[k] || k, from = [land || 'TR', 'XX'].concat(land === 'AT' || land === 'CH' ? ['DE'] : land === 'BA' ? ['RS', 'HR'] : land === 'QA' || land === 'IQ' ? ['SA', 'AE'] : [], WORLD.test(key) ? back : []); for (const l of from) { const hit = rack(l).get(key); if (hit) return LOGO_AT + hit; }
-      const less = k.replace(/(yedek|auto|cep|plus|live|raw|event|backup)+\d*$/, '').replace(i ? /\d+$/ : /$^/, ''); if (less !== k) { k = less; continue; } if (i) break;
-    }
-    return '';
-  };
   /* Logosu bulunmayan kanala harf rozeti: "Lider Haber" → LH, "Exxen 3" → EX3 */
   S.mono = function (name) {
-    let w = String(name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean); if (w.length > 1) w = w.filter((x, i) => !i || !/^tv$/i.test(x)); if (w.length > 1 && /^\d+$/.test(w[0])) w = w.slice(1); const num = w.length > 1 && /^\d+$/.test(w[w.length - 1]) ? String(+w.pop()) : '', up = s => s.toLocaleUpperCase('tr');
+    let w = String(name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean); if (w.length > 1) w = w.filter((x, i) => !i || !/^tv$/i.test(x)); if (w.length > 1 && /^\d+$/.test(w[0])) w = w.slice(1); const num = w.length > 1 && /^\d+$/.test(w[w.length - 1]) ? String(+w.pop()) : '', up = S.up;
     const letters = !w.length ? '' : w.length === 1 ? (w[0].length <= 4 ? w[0] : w[0].slice(0, 2)) : w[0].charAt(0) + w[1].charAt(0); let h = 0; for (const c of w[0] || 'x') h = (h * 31 + c.charCodeAt(0)) % 360; return { t: (up(letters) + (num.length < 4 ? num : '')).slice(0, 5) || 'TV', h };
   };
 
@@ -270,13 +296,13 @@
         const attrs = {};
         const rest = l.replace(/([\w-]+)="([^"]*)"/g, (m, k, v) => { attrs[k.toLowerCase()] = v; return ''; });
         const comma = rest.indexOf(',');
-        this.info = { name: (comma >= 0 ? rest.slice(comma + 1).trim() : '') || attrs['tvg-name'] || 'Adsız', logo: attrs['tvg-logo'], cat: attrs['group-title'] || '' };
+        this.info = { name: (comma >= 0 ? rest.slice(comma + 1).trim() : '') || attrs['tvg-name'] || '?', logo: attrs['tvg-logo'], cat: attrs['group-title'] || '' };
       } else if (l.slice(0, 8) === '#EXTGRP:') { if (this.info && !this.info.cat) this.info.cat = l.slice(8).trim(); }
       else if (l[0] !== '#') { this.add(l, this.info || { name: l, cat: '' }); this.info = null; }
     }
     add(url, i) {
       if (!/^https?:\/\//i.test(url)) return;
-      const cat = i.cat || 'Diğer';
+      const cat = i.cat || S.t('Other');
       const path = url.split(/[?|]/)[0].toLowerCase();
       const ep = i.name.match(/^(.*?)[\s._\-|]*S(\d{1,2})[\s._-]*E(\d{1,3})(.*)$/i);
       const file = /\.(mp4|mkv|avi|mov|m4v|webm)$/.test(path) || path.includes('/movie/') || path.includes('/series/');
@@ -284,7 +310,7 @@
         const name = ep[1].trim() || i.name, key = cat + '|' + name;
         let show = this.shows.get(key);
         if (!show) this.shows.set(key, show = { id: 'm:s:' + key, kind: 'series', name, cat, logo: i.logo, eps: [] });
-        show.eps.push({ id: 'm:' + url, kind: 'ep', show: slim(show), season: +ep[2], num: +ep[3], series: name, logo: i.logo, name: ep[4].replace(/^[\s\-–:.|]+/, '').trim() || +ep[3] + '. bölüm', title: name + ', ' + +ep[2] + '. sezon ' + +ep[3] + '. bölüm', urls: [url] });
+        show.eps.push({ id: 'm:' + url, kind: 'ep', show: slim(show), season: +ep[2], num: +ep[3], series: name, logo: i.logo, name: S.epName(ep[4].replace(/^[\s\-–:.|]+/, ''), +ep[3]), title: name + ', ' + S.t('season {s} episode {e}', { s: +ep[2], e: +ep[3] }), urls: [url] });
       } else {
         const kind = file ? 'vod' : 'live';
         this[kind].push({ id: 'm:' + url, kind, name: i.name, cat, logo: i.logo, num: kind === 'live' ? this.live.length + 1 : undefined, urls: [url] });
@@ -308,7 +334,7 @@
           if (i % 8 === 0) await new Promise(f => setTimeout(f, 0));
         }
         parser.push(dec.decode()); parser.end();
-        if (!parser.live.length && !parser.vod.length && !parser.shows.size) throw new Error('Bu adreste kanal bulunamadı. M3U adresini kontrol et.');
+        if (!parser.live.length && !parser.vod.length && !parser.shows.size) throw new Error(S.t('No channels at this address. Check the M3U link.'));
         return parser;
       })().catch(e => { this.data = null; throw e; }));
     }
@@ -320,7 +346,7 @@
       const by = {};
       if (!series.eps) series = (await this.load()).series.find(s => s.id === series.id) || { eps: [] };
       for (const e of series.eps) (by[e.season] = by[e.season] || []).push(e);
-      return Object.keys(by).sort((a, b) => a - b).map(n => ({ id: n, name: n + '. sezon', items: by[n].sort((a, b) => a.num - b.num) }));
+      return Object.keys(by).sort((a, b) => a - b).map(n => ({ id: n, name: S.t('Season {n}', { n }), items: by[n].sort((a, b) => a.num - b.num) }));
     }
     async now() { return []; }
   }
@@ -341,14 +367,6 @@
     end() { this.full.end(); this.flat.end(); }
   }
   ['cats', 'kinds', 'page', 'items', 'newest', 'find', 'one', 'renew', 'like', 'local', 'ready', 'details', 'episodes', 'now', 'adopt'].forEach(f => { Auto.prototype[f] = function (...a) { return this.pick().then(s => s[f](...a)); }; });
-
-  /* Yayıncı Türkçe sesi "İngilizce" diye etiketleyebiliyor (2026-12-22, Karma). Kadroya bakılır: iki Türk ön adı ya da biri ve ğ, ş, ı, İ geçen bir ad. Harf tek başına yetmez: listede Japonca adlar da Türkçe yazılıyor (Toma İkuta).
-     Kadro bilinmiyorsa klasör karar verir; önce klasöre bakılmaz, çünkü "Yerli"de yabancı filmler de var (F1, Ters Yüz 2). */
-  const FIRST = new Set('abdullah adem adile ahmet ahu aleyna alp alper alperen altan aras arda asli aslihan asuman ata aybuke ayca aydan ayfer ayla aylin aynur ayse aysegul aysel aysen aytac ayten azra bade bahadir bahar banu baran baris basak batuhan bayram begum belcim bennu bensu berat beren berguzar berk berkay berna berrin besim beste betul beyza bilal binnur birce birkan birol bora bugra bulent burak burcak burcin burcu busra cagan cagatay cagla caglar cahit can canan caner cansel cansu celal celil cem cemal cemre cengiz cenk ceren ceyda ceyhun cihan cihangir cuneyt damla defne demet deniz derya devrim didem dilan dilara dilek dogu dogukan duygu ebru ece eda ege ekin ekrem elcin elif emel emin emine emir emrah emre ender engin enis ercan ercument erdal erdem eren ergun erhan erkan erkin erol ersan ersin ertan ertugrul esin esra evrim ezgi fadik fahriye farah fatih fatma ferhan ferhat feride ferit fikret filiz firat fulya funda furkan gamze giray gokce gokcen gokhan goksel gonca gonul gulcin gulden gulse gulsen gunes gurgen gurkan guven hakan hale halil halit haluk hande hare hasan hatice hayal haydar hazal hazar hilal hulya huseyin ibrahim idil ilayda ilhan ilker ilyas inci ipek irem irfan isil ismail ismet kaan kadir kamil kemal kenan kerem kerimcan kivanc koray korhan kubilay kubra kutsi leman levent mahir mahsun mazhar mehmet melek melih melis melisa meltem memet meral mert merve mete metin mine miray muge muhammet mujdat mujde mukaddes munir murat musa mustafa nazan nazli necati necip nehir nejat nese neslihan nevra nihal nihat nil nilay nilgun nur nurgul nuri nurseli oguz oguzhan okan oktay olgun onur orhan osman ozan ozcan ozge ozgu ozgur ozkan ozlem pelin perihan pinar rasim recep riza ruhi ruzgar saadet sahin sakir salih sarp sebnem seda sedat sedef selcuk selim selin selma sema semih sener sengul serap seray serdar serenay serhat serkan serpil sertac settar sevda sevinc sevket sevval seyma sezen sezin sibel sinan sinem songul suat sukran sule suleyman sumru tamer taner tarik tarkan tayfun taylan timucin tolga tolgahan toygan tuba tugba tugce tulin tuncay tuncel turgay turgut turkan ufuk ugur ulas umit umut unal uraz ushan vahide vildan volkan yagmur yalcin yaprak yasemin yasin yavuz yetkin yigit yildiz yilmaz yunus yusuf zafer zehra zeki zerrin zeynep zihni zuhal'.split(' '));
-  S.turkish = (it, folders) => {
-    const all = ((it.cast || '') + ', ' + (it.director || '')).split(', ').filter(Boolean); if (all.length < 2) return (folders || []).some(n => /^(yerli|exxen|tabii|gain)\b/.test(S.fold(n)));
-    const own = all.filter(p => FIRST.has(S.fold(p).split(/[\s-]/)[0])).length; return own > 1 || (own === 1 && all.some(p => /[ğĞşŞıİ]/.test(p)));
-  };
 
   /* Adresten yayın geliyor mu? Boş ya da web sayfası dönüyorsa kanal susmuştur. */
   /* Kanal önce parçalı (m3u8) açılır. Tek parça .ts yayını sunucudan gerçek zamandan yavaş geliyor ve birkaç saniyede bir donuyor;

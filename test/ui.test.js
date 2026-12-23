@@ -183,6 +183,14 @@ test('arama: aynı ad+kategori canlı kanal tek görünür, farklı kategorideki
   f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(vod))).buffer });
   assert.deepEqual(f({ op: 'find', kind: 'vod', q: 'dünya', n: 9 }).map(i => i.year).sort(), ['1998', '2019'], 'film: aynı yıl birleşir, farklı yıl kalır');
 });
+test('arama: film adından kalite ayrılır, farklı kaliteler ayrı kalır, aynısı birleşir', () => {
+  const f = S.engine(); f(S.WORDS);
+  const vod = ['Dune 4K (2021)', 'Dune FHD (2021)', 'Dune (2021)', 'Dune 4K (2021)'].map((name, i) => ({ stream_id: i + 1, name, category_id: String(i < 3 ? 1 : 2) }));
+  f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(vod))).buffer });
+  const got = f({ op: 'find', kind: 'vod', q: 'dune', n: 9 });
+  assert.deepEqual(got.map(i => i.q || '').sort(), ['', '4K', 'Full HD'], 'üç kalite kalır; 4K kopyası birleşir');
+  assert.ok(got.every(i => i.name === 'Dune'), 'ad kaliteden arınır: ' + got.map(i => i.name));
+});
 test('uygulamalar: azaldıkça kutu büyür ve ara açılır, en sık hali 9 sütun', () => {
   vm.runInContext('S.views = S.views || {};', ctx); const src = fs.readFileSync(path.join(__dirname, '../tv/js/views.js'), 'utf8'), settle = new Function('return ' + /V\.settle = (n => \{.*?\});\n/.exec(src)[1])(); let last = null;
   for (let n = 1; n <= 27; n++) { const { cols, w, gap } = settle(n); assert.ok(cols * Math.ceil(n / cols) >= n && Math.ceil(n / cols) <= 3); assert.ok(Math.abs(cols * w + (cols - 1) * gap - 174) < .01); assert.ok(w >= 17.19 && gap >= 2.39, n + ' uygulama'); }

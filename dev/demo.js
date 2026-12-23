@@ -25,9 +25,11 @@
     try { await ready; } catch (e) { /* çevrimdışı: çizimler kalır */ }
     if (!shows.length) return d;
     const vod = i => shows[(i * 7 + 40) % shows.length], ser = i => shows[i % shows.length], now = Math.floor(Date.now() / 1000);
-    if (q.action === 'get_vod_streams') d.forEach(v => { const s = vod(v.stream_id - 5000); v.name = s.name; v.stream_icon = s.image.medium; v.rating = s.rating.average; v.added = String(now - (v.stream_id - 5000) * 3600); });
+    /* Gerçek IPTV listeleri gibi bazı adlara kalite eki koy: kalite rozetini ve kaliteye göre ayırt etmeyi gösterir. */
+    const qtag = n => (n % 4 === 0 ? ' 4K' : n % 4 === 1 ? ' FHD' : n % 4 === 2 ? ' HD' : '');
+    if (q.action === 'get_vod_streams') d.forEach(v => { const s = vod(v.stream_id - 5000); v.name = s.name + qtag(v.stream_id - 5000); v.stream_icon = s.image.medium; v.rating = s.rating.average; v.added = String(now - (v.stream_id - 5000) * 3600); });
     /* Liste için arka plan çekme (dizi başına bir istek, 300+ istek TVmaze'i hız sınırına sokar). Arka plan yalnızca detayda, teker teker alınır; afiş (cover) zaten gelir. */
-    if (q.action === 'get_series') d.forEach(v => { const s = ser(v.series_id - 9000); Object.assign(v, { name: s.name, cover: s.image.medium, rating: s.rating.average, genre: s.genres.slice(0, 2).join(', '), last_modified: String(now - (v.series_id - 9000) * 7200) }); });
+    if (q.action === 'get_series') d.forEach(v => { const s = ser(v.series_id - 9000); Object.assign(v, { name: s.name + qtag(v.series_id - 9000 + 2), cover: s.image.medium, rating: s.rating.average, genre: s.genres.slice(0, 2).join(', '), last_modified: String(now - (v.series_id - 9000) * 7200) }); });
     if (q.action === 'get_vod_info') { const s = vod((+q.vod_id) - 5000), b = await back(s); Object.assign(d.info, { genre: s.genres.slice(0, 2).join(', '), rating: s.rating.average, backdrop_path: b ? [b] : [] }); }
     if (q.action === 'get_series_info') { const b = await back(ser((+q.series_id) - 9000)); if (b) Object.keys(d.episodes).forEach(k => d.episodes[k].forEach(e => { (e.info = e.info || {}).movie_image = b; })); }
     return d;

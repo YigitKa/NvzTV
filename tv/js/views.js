@@ -22,11 +22,11 @@
   V.h = { clockOf, hours, go, bar, seen, later };
 
   /* ---- Kartlar ---- */
-  V.poster = (it, cap) => { const p = seen(it); return S.btn('card poster', [el('div', { class: 'face' }, [el('b', { text: it.name }), S.img(S.pic(it.logo, 'w342'), ''), p ? bar(p) : null]), typeof cap === 'string' ? el('div', { class: 'cap', text: cap }) : null], null, { 'aria-label': it.name }); };
+  V.poster = (it, cap) => { const p = seen(it); return S.btn('card poster', [el('div', { class: 'face' }, [el('b', { text: it.name }), S.img(S.pic(it.logo, 'w342'), ''), it.q ? el('em', { class: 'ql', text: it.q }) : null, p ? bar(p) : null]), typeof cap === 'string' ? el('div', { class: 'cap', text: cap }) : null], null, { 'aria-label': it.name + (it.q ? ', ' + it.q : '') }); };
   /* En sık düzen 9 sütun (17,2rem kutu, 2,4rem aralık). Uygulama azaldıkça kutular büyür, araları açılır; genişlik hep dolar. */
   V.settle = n => { const rows = n <= 7 ? 1 : n <= 18 ? 2 : 3, cols = Math.max(5, Math.ceil(n / rows)), least = cols >= 9 ? 2.4 : 2.4 + (9 - cols) * .8, w = Math.min(rows > 1 ? 21.4 : 24, (174 - (cols - 1) * least) / cols); return { cols, w, gap: (174 - cols * w) / (cols - 1) }; };
   /* small: dar kutuda küçük görsel yeter; TV'nin çözmesi yedi kat kolay */
-  V.wide = (it, sub, part, small, tag) => S.btn('card wide', [el('div', { class: 'face' }, [S.img(S.pic(it.back || it.logo, small ? 'w300' : 'w780'), ''), tag ? el('em', { class: 'tag', text: tag }) : null, el('div', { class: 'plate' }, [el('b', { text: it.name }), sub ? el('small', { text: sub }) : null]), part ? bar(part) : null])], null, { 'aria-label': it.name + (tag ? ', ' + tag : '') + (sub ? ', ' + sub : '') });
+  V.wide = (it, sub, part, small, tag) => S.btn('card wide', [el('div', { class: 'face' }, [S.img(S.pic(it.back || it.logo, small ? 'w300' : 'w780'), ''), tag ? el('em', { class: 'tag', text: tag }) : null, it.q ? el('em', { class: 'ql', text: it.q }) : null, el('div', { class: 'plate' }, [el('b', { text: it.name }), sub ? el('small', { text: sub }) : null]), part ? bar(part) : null])], null, { 'aria-label': it.name + (tag ? ', ' + tag : '') + (it.q ? ', ' + it.q : '') + (sub ? ', ' + sub : '') });
   V.channel = (it, sub) => S.btn('card chan', [el('div', { class: 'face glass' }, [S.mark(it)]), el('div', { class: 'cap', text: it.name }), sub ? el('div', { class: 'sub', text: sub }) : null], null, { 'aria-label': it.name + (sub ? ', ' + sub : '') });
 
   /* Telefondan IPTV girişi: karekod telefonda doğrudan IPTV sayfasını açar. */

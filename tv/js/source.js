@@ -50,7 +50,12 @@
       const a = core(String(id).replace(/\.\w{2,3}$/, '')), b = core(name); if (!a || !b || /^\d{4,}$/.test(a) || a.includes(b) || b.includes(a)) return !!a;
       for (let i = 0; i + 3 <= a.length; i++) if (b.includes(a.slice(i, i + 3))) return true; return false;
     };
-    const film = (name, year) => { const m = String(name).match(/^(.*\S)\s*[([](\d{4})[)\]]\s*$/); return { name: m ? m[1] : String(name), year: (String(year || '').match(/\d{4}/) || [])[0] || (m ? m[2] : undefined) }; };
+    /* Film/dizi adından yılı ve varsa kaliteyi (4K/HD…) ayır: aynı filmin iki kaynağını kalitesiyle ayırt edebilelim. */
+    const film = (name, year) => {
+      let q = ''; const s = String(name).replace(mark, (x, t) => { q = q || t.toUpperCase().replace('UHD', '4K').replace('FHD', 'Full HD'); return ' '; });
+      const m = s.match(/^(.*\S)\s*[([](\d{4})[)\]]\s*$/), nm = (m ? m[1] : s).replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim();
+      return { name: nm || String(name || '?'), year: (String(year || '').match(/\d{4}/) || [])[0] || (m ? m[2] : undefined), q: q };
+    };
     const make = {
       live: s => (divider.test(s.name || '') ? null : Object.assign({ id: 'x:live:' + s.stream_id, sid: s.stream_id, num: s.num, logo: s.stream_icon, epg: own(s.epg_channel_id || '', channel(s.name).name) }, channel(s.name))),
       vod: s => Object.assign({ id: 'x:vod:' + s.stream_id, sid: s.stream_id, logo: s.stream_icon, added: +s.added || 0, rating: +s.rating || 0, genre: list(s.genre, 3), plot: String(s.plot || '').trim().slice(0, 420), length: +s.episode_run_time || 0, director: list(s.director, 2), cast: list(s.cast, 5), trailer: s.youtube_trailer, ext: s.container_extension || 'mp4' }, film(s.title || s.name || '?', s.year || s.release_date)),
@@ -91,7 +96,7 @@
       if (m.op === 'get') return m.want.map(w => { const f = film(w.name || ''), n = fold(f.name), hit = (w.sid && k.items.find(i => String(i.sid) === w.sid)) || k.items.find(i => (i.key || (i.key = fold(i.name))) === n && (!f.year || !i.year || i.year === f.year)); return hit ? out([hit])[0] : null; });
       if (m.op === 'one') { const i = k.items.find(x => x.id === m.id); return i ? out([i])[0] : null; }
       if (m.op === 'like') { const own = new Set(split(m.genre)), near = i => tags(i).filter(g => own.has(g)).length; return own.size ? out(single(open).filter(i => i.id !== m.id && i.logo && i.rating >= 6 && near(i) >= Math.min(2, own.size)).map(i => { i.near = near(i) * 2 + i.rating / 2 + (m.year && i.year ? Math.max(0, 2 - Math.abs(i.year - m.year) / 4) : 0); return i; }).sort((a, b) => b.near - a.near).filter(i => fold(i.name) !== m.name)).slice(0, m.n) : []; }
-      if (m.op === 'find') { const ws = [m.q].concat(m.also || []).map(q => fold(q).split(/[\s:.,-]+/).filter(Boolean)).filter(w => w.length), w = ws[0] || ['']; return out(open.filter(i => { const n = i.key || (i.key = fold(i.name)); return ws.some(w => w.every(x => n.includes(x))); }).sort((a, b) => b.key.startsWith(w[0]) - a.key.startsWith(w[0]) || (b.added || 0) - (a.added || 0) || a.at - b.at).reduce((l, i) => { const tag = m.kind === 'live' ? i.key + '|' + (i.cats && i.cats[0]) : i.key + i.year; if (!l.had.has(tag)) { l.had.add(tag); l.push(i); } return l; }, Object.assign([], { had: new Set() })).slice(0, m.n)); }
+      if (m.op === 'find') { const ws = [m.q].concat(m.also || []).map(q => fold(q).split(/[\s:.,-]+/).filter(Boolean)).filter(w => w.length), w = ws[0] || ['']; return out(open.filter(i => { const n = i.key || (i.key = fold(i.name)); return ws.some(w => w.every(x => n.includes(x))); }).sort((a, b) => b.key.startsWith(w[0]) - a.key.startsWith(w[0]) || (b.added || 0) - (a.added || 0) || a.at - b.at).reduce((l, i) => { const tag = m.kind === 'live' ? i.key + '|' + (i.cats && i.cats[0]) : i.key + '|' + i.year + '|' + (i.q || ''); if (!l.had.has(tag)) { l.had.add(tag); l.push(i); } return l; }, Object.assign([], { had: new Set() })).slice(0, m.n)); }
       return [];
     };
   }

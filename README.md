@@ -2,11 +2,13 @@
 
 [Türkçe](README.tr.md)
 
-![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
+[![Live demo](https://img.shields.io/badge/▶%20demo-live-2ea44f.svg)](https://yigitka.github.io/NvzTV/) ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
 
 NvzTV is an open-source home screen (launcher) for **Samsung Smart TVs running Tizen**. It puts your installed apps, your own IPTV list (Xtream account or M3U link), the weather and your HDMI devices on one screen made for the remote control. Your phone can act as a keyboard, remote and movie picker by scanning a QR code, with nothing to install on it.
 
 It is a plain JavaScript web app with a small background service: no framework, no bundler, no server, no account, no tracking. English and Turkish are included, and a language is one JSON file.
+
+**[▶ Try the live demo](https://yigitka.github.io/NvzTV/)** — the whole TV screen runs in your browser with sample apps, channels and films. No TV, account or setup needed. (The phone link needs a real TV, so it is inactive there.)
 
 ![Home screen](docs/home.jpg)
 

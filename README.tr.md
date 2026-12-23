@@ -2,11 +2,13 @@
 
 [English](README.md)
 
-![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
+[![Canlı demo](https://img.shields.io/badge/▶%20demo-canl%C4%B1-2ea44f.svg)](https://yigitka.github.io/NvzTV/) ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
 
 NvzTV, **Tizen kullanan Samsung televizyonlar** için açık kaynaklı bir ana ekrandır. Yüklü uygulamaların, kendi IPTV listen (Xtream hesabı ya da M3U adresi), hava durumu ve HDMI'daki cihazların kumandaya göre yapılmış tek bir ekranda durur. Karekodu okutunca telefonun klavye, kumanda ve film seçici olur; telefona bir şey kurulmaz.
 
 Düz JavaScript ile yazılmış bir web uygulaması ve arka planda çalışan küçük bir servistir: çerçeve, derleyici, sunucu, hesap ve kullanım takibi yok. İngilizce ve Türkçe hazır gelir, yeni bir dil tek bir JSON dosyasıdır.
+
+**[▶ Canlı demoyu dene](https://yigitka.github.io/NvzTV/)** — tüm TV ekranı tarayıcında, örnek uygulamalar, kanallar ve filmlerle çalışır. TV, hesap ya da kurulum gerekmez. (Telefon bağlantısı gerçek bir TV ister, orada çalışmaz.)
 
 ![Ana ekran](docs/ana-ekran.jpg)
 

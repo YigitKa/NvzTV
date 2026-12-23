@@ -1,0 +1,3 @@
+(async()=>{const key=c=>{const e=new KeyboardEvent("keydown",{bubbles:true,cancelable:true});Object.defineProperty(e,"keyCode",{value:c});(document.activeElement||document.body).dispatchEvent(e)};
+if(S.app.zone==='nav')key(40);S.app.page.rows.row.x=3;S.app.page.rows.focus();await new Promise(r=>setTimeout(r,1500));let n=0,u=0,mx=0,s=performance.now(),l=s,i=0;const t=setInterval(()=>{key(i<6?39:37);if(++i>11)clearInterval(t)},330);
+await new Promise(ok=>{const k=t=>{n++;const d=t-l;if(d>50)u++;if(d>mx)mx=d;l=t;t-s<4500?requestAnimationFrame(k):ok()};requestAnimationFrame(k)});return 'gezinti '+(n/4.5).toFixed(0)+' k/sn, takılma '+u+', en uzun '+mx.toFixed(0)})()

@@ -1,0 +1,33 @@
+node_modules/
+dist/
+.claude/
+
+# Kişisel: TV'nin adresi, eşleşme anahtarı, deneme kayıtları
+dev/tv/.ip
+dev/tv/.k
+dev/tv/insp.txt
+dev/state.json
+
+# Başkalarına ait simge ve logolar (README: "Logolar")
+tv/logo/*.jpg
+dev/simge/
+
+# Nevzat'ın fotoğrafı ve onu gösteren karşılaştırma sayfası
+dev/nevzat/foto.png
+dev/nevzat/yan.html
+dev/nevzat/profil/
+dev/nevzat/p[0-9]*/
+
+# Sertifika, anahtar, paket ve yayın listeleri asla yüklenmez
+*.p12
+*.pfx
+*.pem
+*.cer
+*.crt
+*.key
+adbkey*
+*.wgt
+*.log
+.env*
+*.m3u
+*.m3u8

@@ -205,6 +205,17 @@ test('süzgeç: kategori + en az puan + kalite + metin birlikte daraltır; kalit
   assert.deepEqual(f({ op: 'sift', kind: 'vod', cats: ['1'], min: 7, q: '4K', text: 'bir', n: 50 }).items.map(i => i.name), ['Aksiyon Bir'], 'metin daha da daraltır');
   assert.equal(f({ op: 'sift', kind: 'vod', n: 50 }).total, 4, 'süzgeçsiz hepsi');
 });
+test('fragman: geçerli youtube kimliği öğeye işlenir, geçersiz/boş atılır', () => {
+  const f = S.engine(); f(S.WORDS);
+  const vod = [{ stream_id: 1, name: 'Fragmanlı (2021)', category_id: '1', youtube_trailer: 'dQw4w9WgXcQ' },
+    { stream_id: 2, name: 'Bozuk (2020)', category_id: '1', youtube_trailer: 'kisa' },
+    { stream_id: 3, name: 'Yok (2019)', category_id: '1' }];
+  f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(vod))).buffer });
+  const m = {}; f({ op: 'sift', kind: 'vod', n: 9 }).items.forEach(i => { m[i.name] = i.trailer || ''; });
+  assert.equal(m['Fragmanlı'], 'dQw4w9WgXcQ', 'geçerli kimlik işlenir');
+  assert.equal(m['Bozuk'], '', 'geçersiz kimlik atılır');
+  assert.equal(m['Yok'], '', 'fragman yoksa alan yok');
+});
 test('uygulamalar: azaldıkça kutu büyür ve ara açılır, en sık hali 9 sütun', () => {
   vm.runInContext('S.views = S.views || {};', ctx); const src = fs.readFileSync(path.join(__dirname, '../tv/js/views.js'), 'utf8'), settle = new Function('return ' + /V\.settle = (n => \{.*?\});\n/.exec(src)[1])(); let last = null;
   for (let n = 1; n <= 27; n++) { const { cols, w, gap } = settle(n); assert.ok(cols * Math.ceil(n / cols) >= n && Math.ceil(n / cols) <= 3); assert.ok(Math.abs(cols * w + (cols - 1) * gap - 174) < .01); assert.ok(w >= 17.19 && gap >= 2.39, n + ' uygulama'); }

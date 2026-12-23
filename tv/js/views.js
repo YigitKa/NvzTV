@@ -22,7 +22,7 @@
   V.h = { clockOf, hours, go, bar, seen, later };
 
   /* ---- Kartlar ---- */
-  V.poster = (it, cap) => { const p = seen(it); return S.btn('card poster', [el('div', { class: 'face' }, [el('b', { text: it.name }), S.img(S.pic(it.logo, 'w342'), ''), it.q ? el('em', { class: 'ql', text: it.q }) : null, p ? bar(p) : null]), typeof cap === 'string' ? el('div', { class: 'cap', text: cap }) : null], null, { 'aria-label': it.name + (it.q ? ', ' + it.q : '') }); };
+  V.poster = (it, cap) => { const p = seen(it); return S.btn('card poster', [el('div', { class: 'face' }, [el('b', { text: it.name }), S.img(S.pic(it.logo, 'w342'), ''), it.trailer ? el('em', { class: 'clip' }, [S.icon('clip'), el('span', { text: S.t('Trailer') })]) : null, it.q ? el('em', { class: 'ql', text: it.q }) : null, p ? bar(p) : null]), typeof cap === 'string' ? el('div', { class: 'cap', text: cap }) : null], null, { 'aria-label': it.name + (it.q ? ', ' + it.q : '') + (it.trailer ? ', ' + S.t('Trailer') : '') }); };
   /* En sık düzen 9 sütun (17,2rem kutu, 2,4rem aralık). Uygulama azaldıkça kutular büyür, araları açılır; genişlik hep dolar. */
   V.settle = n => { const rows = n <= 7 ? 1 : n <= 18 ? 2 : 3, cols = Math.max(5, Math.ceil(n / rows)), least = cols >= 9 ? 2.4 : 2.4 + (9 - cols) * .8, w = Math.min(rows > 1 ? 21.4 : 24, (174 - (cols - 1) * least) / cols); return { cols, w, gap: (174 - cols * w) / (cols - 1) }; };
   /* small: dar kutuda küçük görsel yeter; TV'nin çözmesi yedi kat kolay */

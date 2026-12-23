@@ -185,6 +185,9 @@ main .page { will-change: opacity; transition: opacity .22s; } main .page.off { 
 .tag { position: absolute; left: 1.4rem; top: 1.4rem; font-style: normal; font-size: 2rem; line-height: 1; font-weight: 700; padding: .7rem 1.1rem; border-radius: 1rem; background: var(--gold); color: var(--deep); text-shadow: none; }
 /* Kalite rozeti (4K, HD…): afişin sağ üstünde, aynı filmin iki kaynağını ayırt etmek için. */
 .ql { position: absolute; right: 1.2rem; top: 1.2rem; font-style: normal; font-size: 1.9rem; line-height: 1; font-weight: 700; letter-spacing: .03em; padding: .6rem 1rem; border-radius: .9rem; background: rgba(0, 0, 0, .66); box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .34); color: #fff; text-shadow: none; }
+/* Fragmanı olan içerik: sol üstte "▶ Fragman" işareti. */
+.clip { position: absolute; left: 1.2rem; top: 1.2rem; display: inline-flex; align-items: center; gap: .5rem; font-style: normal; font-size: 1.7rem; line-height: 1; font-weight: 700; padding: .5rem .9rem; border-radius: .9rem; background: rgba(0, 0, 0, .66); box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .34); color: #fff; text-shadow: none; }
+.clip .ic { width: 1.8rem; height: 1.8rem; color: var(--gold); }
 
 /* Canlı TV: yayın tam ekran arkada, rehber solda üstünde. Karartı düz bir geçiş; video üstünde bulanıklık çalışmıyor. */
 .air { position: absolute; left: 112rem; right: 0; top: 0; bottom: 36rem; display: flex; align-items: center; justify-content: center; text-align: center; opacity: 0; transition: opacity .4s; }

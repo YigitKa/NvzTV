@@ -172,6 +172,17 @@ test('arama iki dilde: yapımın öbür dildeki adı Vikipedi’den gelir, inter
     ctx.fetch = async () => { throw new Error('internet yok'); }; assert.deepEqual(plain(await S.alias('Baba')), []);
   } finally { ctx.fetch = was; }
 });
+test('arama: aynı ad+kategori canlı kanal tek görünür, farklı kategorideki kalır', () => {
+  const f = S.engine(); f(S.WORDS);
+  const live = [{ stream_id: 1, name: 'Haber TV', category_id: '1' }, { stream_id: 2, name: 'Haber TV', category_id: '1' }, { stream_id: 3, name: 'Haber TV', category_id: '2' }, { stream_id: 4, name: 'Spor TV', category_id: '2' }];
+  f({ op: 'load', kind: 'live', cats: [{ id: '1', name: 'Ulusal' }, { id: '2', name: 'Spor' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(live))).buffer });
+  const got = f({ op: 'find', kind: 'live', q: 'haber', n: 9 });
+  assert.equal(got.length, 2, 'aynı kategori kopyası birleşir, farklı kategori kalır');
+  assert.deepEqual(got.map(i => i.cats[0]).sort(), ['1', '2']);
+  const vod = ['Dünya (2019)', 'Dünya (1998)', 'Dünya (1998)'].map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }));
+  f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(vod))).buffer });
+  assert.deepEqual(f({ op: 'find', kind: 'vod', q: 'dünya', n: 9 }).map(i => i.year).sort(), ['1998', '2019'], 'film: aynı yıl birleşir, farklı yıl kalır');
+});
 test('uygulamalar: azaldıkça kutu büyür ve ara açılır, en sık hali 9 sütun', () => {
   vm.runInContext('S.views = S.views || {};', ctx); const src = fs.readFileSync(path.join(__dirname, '../tv/js/views.js'), 'utf8'), settle = new Function('return ' + /V\.settle = (n => \{.*?\});\n/.exec(src)[1])(); let last = null;
   for (let n = 1; n <= 27; n++) { const { cols, w, gap } = settle(n); assert.ok(cols * Math.ceil(n / cols) >= n && Math.ceil(n / cols) <= 3); assert.ok(Math.abs(cols * w + (cols - 1) * gap - 174) < .01); assert.ok(w >= 17.19 && gap >= 2.39, n + ' uygulama'); }

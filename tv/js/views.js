@@ -27,7 +27,7 @@
   V.settle = n => { const rows = n <= 7 ? 1 : n <= 18 ? 2 : 3, cols = Math.max(5, Math.ceil(n / rows)), least = cols >= 9 ? 2.4 : 2.4 + (9 - cols) * .8, w = Math.min(rows > 1 ? 21.4 : 24, (174 - (cols - 1) * least) / cols); return { cols, w, gap: (174 - cols * w) / (cols - 1) }; };
   /* small: dar kutuda küçük görsel yeter; TV'nin çözmesi yedi kat kolay */
   V.wide = (it, sub, part, small, tag) => S.btn('card wide', [el('div', { class: 'face' }, [S.img(S.pic(it.back || it.logo, small ? 'w300' : 'w780'), ''), tag ? el('em', { class: 'tag', text: tag }) : null, el('div', { class: 'plate' }, [el('b', { text: it.name }), sub ? el('small', { text: sub }) : null]), part ? bar(part) : null])], null, { 'aria-label': it.name + (tag ? ', ' + tag : '') + (sub ? ', ' + sub : '') });
-  V.channel = it => S.btn('card chan', [el('div', { class: 'face glass' }, [S.mark(it)]), el('div', { class: 'cap', text: it.name })], null, { 'aria-label': it.name });
+  V.channel = (it, sub) => S.btn('card chan', [el('div', { class: 'face glass' }, [S.mark(it)]), el('div', { class: 'cap', text: it.name }), sub ? el('div', { class: 'sub', text: sub }) : null], null, { 'aria-label': it.name + (sub ? ', ' + sub : '') });
 
   /* Telefondan IPTV girişi: karekod telefonda doğrudan IPTV sayfasını açar. */
   const step = (n, icon, t) => el('li', {}, [el('i', { text: n }), S.icon(icon), el('span', { text: t })]);
@@ -178,9 +178,11 @@
       const tell = () => { if (run !== this.run || this.rows.rows.length) return; this.note.hidden = false; this.note.textContent = bad.length ? S.t('The list could not be loaded. Press OK to try again.') : S.t('No results for “{q}”.', { q }); if (bad.length) this.last = null; };
       let also = []; const get = k => src.find(k, q, 60, also).catch(() => new Promise(r => setTimeout(r, 1500)).then(() => src.find(k, q, 60, also))).catch(e => { console.warn(e); bad.push(k); return []; });
       this.note.hidden = true; this.rows.onEmpty = tell; let live = [];
-      const rows = [{ id: 'v' + run, icon: 'vod', title: S.t('Movies'), w: 20, h: 30, load: () => get('vod'), card: V.poster, pick: it => S.app.open(new V.Film(it)) },
-        { id: 's' + run, icon: 'series', title: S.t('Series'), w: 41, h: 23, load: () => get('series'), card: s => V.wide(s, S.genres(s.genre)), pick: it => S.app.open(new V.Show(it)) },
-        { id: 'l' + run, icon: 'live', title: S.t('Channels'), w: 27, h: 15, cap: 5, load: () => get('live').then(l => (live = l)), card: V.channel, pick: (c, i) => S.app.play(c, live, i) }];
+      /* Kanalın kategorisini (ör. "Ulusal") kartta göster: aynı adlı iki kanal ancak böyle ayırt edilir. */
+      const groups = src.cats ? src.cats('live').then(cs => { const m = {}; cs.forEach(c => { m[c.id] = c.name; }); return m; }).catch(() => ({})) : Promise.resolve({});
+      const rows = [{ id: 'v' + run, icon: 'vod', title: S.t('Movies'), w: 20, h: 30, cap: 4.4, load: () => get('vod'), card: it => V.poster(it, [it.rating ? '★ ' + S.num(it.rating) : '', it.year].filter(Boolean).join('  ')), pick: it => S.app.open(new V.Film(it)) },
+        { id: 's' + run, icon: 'series', title: S.t('Series'), w: 41, h: 23, load: () => get('series'), card: s => V.wide(s, [s.year, S.genres(s.genre)].filter(Boolean).join(', ')), pick: it => S.app.open(new V.Show(it)) },
+        { id: 'l' + run, icon: 'live', title: S.t('Channels'), w: 27, h: 15, cap: 8, load: () => Promise.all([get('live'), groups]).then(([l, m]) => { l.forEach(c => { c.group = c.cats && m[c.cats[0]]; }); live = l; return l; }), card: c => V.channel(c, c.group), pick: (c, i) => S.app.play(c, live, i) }];
       this.rows.set(rows); await Promise.all(this.rows.rows.map(r => r.busy)); if (run === this.run && !this.rows.rows.length) tell();
       /* Aynı filmin öteki dildeki adı (S.alias) biraz sonra gelir: yeni sonuç getiriyorsa eklenir, kullanıcı sonuçlara inmişse ekran değişmez. */
       also = await S.alias(q); if (run !== this.run || !also.length || this.rows.has() || S.app.page !== this) return;

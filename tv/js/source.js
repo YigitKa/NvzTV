@@ -97,6 +97,22 @@
       if (m.op === 'one') { const i = k.items.find(x => x.id === m.id); return i ? out([i])[0] : null; }
       if (m.op === 'like') { const own = new Set(split(m.genre)), near = i => tags(i).filter(g => own.has(g)).length; return own.size ? out(single(open).filter(i => i.id !== m.id && i.logo && i.rating >= 6 && near(i) >= Math.min(2, own.size)).map(i => { i.near = near(i) * 2 + i.rating / 2 + (m.year && i.year ? Math.max(0, 2 - Math.abs(i.year - m.year) / 4) : 0); return i; }).sort((a, b) => b.near - a.near).filter(i => fold(i.name) !== m.name)).slice(0, m.n) : []; }
       if (m.op === 'find') { const ws = [m.q].concat(m.also || []).map(q => fold(q).split(/[\s:.,-]+/).filter(Boolean)).filter(w => w.length), w = ws[0] || ['']; return out(open.filter(i => { const n = i.key || (i.key = fold(i.name)); return ws.some(w => w.every(x => n.includes(x))); }).sort((a, b) => b.key.startsWith(w[0]) - a.key.startsWith(w[0]) || (b.added || 0) - (a.added || 0) || a.at - b.at).reduce((l, i) => { const tag = m.kind === 'live' ? i.key + '|' + (i.cats && i.cats[0]) : i.key + '|' + i.year + '|' + (i.q || ''); if (!l.had.has(tag)) { l.had.add(tag); l.push(i); } return l; }, Object.assign([], { had: new Set() })).slice(0, m.n)); }
+      /* Süzgeç ekranındaki kaliteler: yalnızca listede gerçekten bulunanlar, çoktan aza. */
+      if (m.op === 'quals') { const s = {}; open.forEach(i => { if (i.q) s[i.q] = (s[i.q] || 0) + 1; }); return Object.keys(s).sort((a, b) => s[b] - s[a]); }
+      /* Süzgeç: kategori + en az puan + kalite + (varsa) metin. Aynı film/dizinin aynı kalitedeki kopyası tek görünür. */
+      if (m.op === 'sift') {
+        const cats = m.cats && m.cats.length ? new Set(m.cats) : null;
+        const wss = [m.text].concat(m.also || []).filter(Boolean).map(t => fold(t).split(/[\s:.,-]+/).filter(Boolean)).filter(a => a.length), w0 = (wss[0] || [''])[0];
+        const l = open.filter(i => {
+          if (cats && !i.cats.some(c => cats.has(c))) return false;
+          if (m.min && !(i.rating >= m.min)) return false;
+          if (m.q && (i.q || '') !== m.q) return false;
+          if (wss.length) { const n = i.key || (i.key = fold(i.name)); if (!wss.some(ws => ws.every(x => n.includes(x)))) return false; }
+          return true;
+        }).sort(wss.length ? (a, b) => (b.key.startsWith(w0) - a.key.startsWith(w0)) || (b.added || 0) - (a.added || 0) || a.at - b.at : ORDER[m.sort] || ORDER[m.kind === 'live' ? 'panel' : 'fresh']);
+        const seen = l.reduce((acc, i) => { const tag = m.kind === 'live' ? (i.key || (i.key = fold(i.name))) + '|' + (i.cats && i.cats[0]) : (i.key || (i.key = fold(i.name))) + '|' + i.year + '|' + (i.q || ''); if (!acc.had.has(tag)) { acc.had.add(tag); acc.push(i); } return acc; }, Object.assign([], { had: new Set() }));
+        return { items: out(seen.slice(0, m.n || 240)), total: seen.length };
+      }
       return [];
     };
   }
@@ -125,6 +141,9 @@
     async newest(kind, n) { await this.ready(kind); return (await this.ask({ op: 'newest', kind, n: n || 20 })).map(i => this.fit(i)); }
     async one(kind, id) { await this.ready(kind); const i = await this.ask({ op: 'one', kind, id }); return i ? this.fit(i) : null; }
     async find(kind, q, n, also) { await this.ready(kind); return (await this.ask({ op: 'find', kind, q, also: kind === 'live' ? [] : also || [], n: n || 60 })).map(i => this.fit(i)); }
+    /* Süzgeç ekranı: kategori/puan/kalite/metin ile süz; sonuçlar logo ve adresle giydirilir. */
+    async sift(kind, o) { await this.ready(kind); const r = await this.ask({ op: 'sift', kind, cats: o.cats, min: o.min, q: o.q, text: o.text, sort: o.sort, n: o.n }); r.items = r.items.map(i => this.fit(i)); return r; }
+    async quals(kind) { await this.ready(kind); return this.ask({ op: 'quals', kind }); }
     /* Yerli yapım mı? Ülkeyi önce sağlayıcının film bilgisi söyler, dizide TVmaze'e sorulur; ikisi de bilmiyorsa klasörün adına bakılır. Anlaşılmazsa undefined. */
     async local(it) {
       const more = await this.details(it).catch(() => it); if (more.country) return S.isHome(more.country);

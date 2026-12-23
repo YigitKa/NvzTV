@@ -191,6 +191,20 @@ test('arama: film adından kalite ayrılır, farklı kaliteler ayrı kalır, ayn
   assert.deepEqual(got.map(i => i.q || '').sort(), ['', '4K', 'Full HD'], 'üç kalite kalır; 4K kopyası birleşir');
   assert.ok(got.every(i => i.name === 'Dune'), 'ad kaliteden arınır: ' + got.map(i => i.name));
 });
+test('süzgeç: kategori + en az puan + kalite + metin birlikte daraltır; kaliteler listeden gelir', () => {
+  const f = S.engine(); f(S.WORDS);
+  const vod = [{ stream_id: 1, name: 'Aksiyon Bir 4K (2021)', category_id: '1', rating: 9 },
+    { stream_id: 2, name: 'Aksiyon İki HD (2020)', category_id: '1', rating: 6 },
+    { stream_id: 3, name: 'Komik Film 4K (2019)', category_id: '2', rating: 8 },
+    { stream_id: 4, name: 'Aksiyon Üç 4K (2018)', category_id: '1', rating: 7 }];
+  f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'Aksiyon' }, { id: '2', name: 'Komedi' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(vod))).buffer });
+  assert.deepEqual(f({ op: 'quals', kind: 'vod' }).sort(), ['4K', 'HD'], 'kaliteler yalnızca listede bulunanlar');
+  const r = f({ op: 'sift', kind: 'vod', cats: ['1'], min: 7, q: '4K', n: 50 });
+  assert.deepEqual(r.items.map(i => i.name).sort(), ['Aksiyon Bir', 'Aksiyon Üç'], 'Aksiyon + 7+ + 4K');
+  assert.equal(r.total, 2);
+  assert.deepEqual(f({ op: 'sift', kind: 'vod', cats: ['1'], min: 7, q: '4K', text: 'bir', n: 50 }).items.map(i => i.name), ['Aksiyon Bir'], 'metin daha da daraltır');
+  assert.equal(f({ op: 'sift', kind: 'vod', n: 50 }).total, 4, 'süzgeçsiz hepsi');
+});
 test('uygulamalar: azaldıkça kutu büyür ve ara açılır, en sık hali 9 sütun', () => {
   vm.runInContext('S.views = S.views || {};', ctx); const src = fs.readFileSync(path.join(__dirname, '../tv/js/views.js'), 'utf8'), settle = new Function('return ' + /V\.settle = (n => \{.*?\});\n/.exec(src)[1])(); let last = null;
   for (let n = 1; n <= 27; n++) { const { cols, w, gap } = settle(n); assert.ok(cols * Math.ceil(n / cols) >= n && Math.ceil(n / cols) <= 3); assert.ok(Math.abs(cols * w + (cols - 1) * gap - 174) < .01); assert.ok(w >= 17.19 && gap >= 2.39, n + ' uygulama'); }

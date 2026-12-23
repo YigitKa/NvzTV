@@ -248,7 +248,23 @@ main .page { will-change: opacity; transition: opacity .22s; } main .page.off { 
 /* ---- Arama, telefon, ayarlar ---- */
 .askbox { position: absolute; left: 9rem; right: 9rem; top: 17rem; height: 10rem; border-radius: 5rem; display: flex; align-items: center; padding: 0 1.2rem 0 3.6rem; gap: 2rem; } .askbox .ic { width: 4.4rem; height: 4.4rem; }
 .ask { flex: 1; border: 0; outline: 0; background: none; font-size: 4rem; height: 7.8rem; border-radius: 3.9rem; padding: 0 2.4rem; } .ask::placeholder { color: rgba(255, 255, 255, .72); } .ask:focus { background: #fff; color: var(--deep); } .ask:focus::placeholder { color: #5c6a96; }
-.search .note { position: absolute; left: 12.6rem; right: 9rem; top: 29.5rem; } .search .note.where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; } .search .rows { top: 33.5rem; }
+/* Süzgeç şeridi: tür, kategori, puan, kalite. */
+.search .fbar { position: absolute; left: 9rem; right: 9rem; top: 29rem; height: 7.4rem; display: flex; align-items: center; gap: 1.6rem; }
+.fchip { height: 7.2rem; padding: 0 2.6rem; display: flex; align-items: center; gap: 1.3rem; border-radius: 3.6rem; background: rgba(255, 255, 255, .13); font-size: 2.7rem; }
+.fchip .lbl { color: var(--soft); } .fchip .val { font-weight: 650; }
+.fchip .car { width: 0; height: 0; border-left: .9rem solid transparent; border-right: .9rem solid transparent; border-top: 1.1rem solid rgba(255, 255, 255, .8); margin-left: .3rem; }
+.fchip.set { background: rgba(255, 255, 255, .34); }
+.fchip:focus { background: #fff; color: var(--deep); } .fchip:focus .lbl { color: rgba(16, 32, 74, .7); } .fchip:focus .car { border-top-color: var(--deep); }
+.fclear { margin-left: auto; height: 7.2rem; padding: 0 2.4rem; display: flex; align-items: center; gap: 1rem; border-radius: 3.6rem; background: rgba(255, 255, 255, .1); color: var(--soft); font-size: 2.6rem; }
+.fclear:focus { background: #fff; color: var(--deep); } .fclear .x { font-size: 2.6rem; }
+.search .note { position: absolute; left: 9rem; right: 9rem; top: 36.6rem; } .search .note.where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+.search .drop { position: absolute; top: 37rem; width: 37rem; padding: 1.4rem; z-index: 6; }
+.search .drop .opt { height: 7rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 0 2.4rem; border-radius: 2rem; font-size: 2.9rem; color: var(--soft); }
+.search .drop .opt.on { color: #fff; } .search .drop .opt.dim { color: rgba(255, 255, 255, .6); } .search .drop .opt:focus { background: #fff; color: var(--deep); }
+.search .drop .opt .ic { width: 2.6rem; height: 2.6rem; flex: none; }
+.search .vlist { position: absolute; left: 7.6rem; right: 7.6rem; top: 39.8rem; bottom: 0; } .search .vlist .track { top: 1rem; }
+.search .vlist .poster { margin: 0 1.3rem; --h: 26rem; } .search .vlist .cap { margin-top: 1.1rem; font-size: 2.3rem; } .search .vlist .poster .face b { font-size: 2.3rem; }
+.search .vlist .chan { margin: 0 1.3rem; }
 .pair, .need { display: flex; align-items: center; gap: 5rem; padding: 4rem; } .pair canvas, .need canvas { width: 36rem; height: 36rem; border-radius: 2.4rem; flex: none; image-rendering: pixelated; }
 .pair h1, .need h1 { font-size: 5.6rem; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; margin-bottom: 1.6rem; } .pair p, .need p { color: rgba(255, 255, 255, .92); margin-bottom: 1.4rem; }
 .pair .fine { font-size: 2.4rem; margin: 2rem 0 0; } .can, .steps { list-style: none; margin: 0; padding: 0; } .can li, .steps li { display: flex; align-items: center; gap: 1.8rem; padding: .9rem 0; line-height: 1.25; } .can .ic, .steps .ic { width: 3.6rem; height: 3.6rem; } .steps li > i { display: none; }

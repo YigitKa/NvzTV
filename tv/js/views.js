@@ -161,50 +161,110 @@
   V.head = (icon, t) => el('h2', {}, [S.icon(icon), el('span', { text: t })]);
   V.row = (icon, t, val, run) => S.btn('row', [S.icon(icon), el('span', { class: 'rt', text: t }), val ? el('span', { class: 'val', text: val }) : null], run);
 
-  /* ================= Arama: kanal, film ve dizi bir arada ================= */
+  /* ================= Arama ve süzgeç: film, dizi, kanal ================= */
+  /* Arama kutusunun altında dört süzgeç (tür, kategori, puan, kalite). Yazmadan da gezilir; yazınca daha da daralır. */
   V.Search = class {
     constructor() {
       this.input = el('input', { class: 'f ask', type: 'text', placeholder: S.t('Search channels, movies and series'), 'aria-label': S.t('Search') });
       /* TV klavyesi son kelimeyi kimi zaman "input" demeden bırakıyor: kapanınca da bakılır. */
       this.input.oninput = this.input.onchange = this.input.onblur = () => later(this, 't', 450, () => this.typed());
-      this.note = el('p', { class: 'note', text: '' }); this.rows = new S.Rows({ gap: 2.6 });
-      this.el = el('div', { class: 'page search' }, [el('div', { class: 'askbox glass' }, [S.icon('search'), this.input]), this.note, this.rows.el]); this.hint();
-      /* Odaklanılan sonucun hangi listeden ve hangi kategoriden (yolundan) geldiğini üstte göster. */
-      this.rows.el.addEventListener('focusin', e => { const w = e.target && e.target._where; this.note.className = w ? 'note where' : 'note'; this.note.textContent = w || ''; this.note.hidden = !w; });
-      this.input.addEventListener('focus', () => { if (this.rows.rows.length) { this.note.className = 'note'; this.note.hidden = true; } else this.hint(); });
+      this.pick = { tur: 'all', kat: '', min: 0, kal: '' };
+      this.defs = [
+        { key: 'tur', label: () => S.t('Type|filter'), opts: () => [['all', S.t('All')], ['vod', S.t('Movies')], ['series', S.t('Series')], ['live', S.t('Live TV')]] },
+        { key: 'kat', label: () => S.t('Category'), opts: () => [['', S.t('All')]].concat(this.names().map(n => [n, n])) },
+        { key: 'min', label: () => S.t('Rating'), opts: () => [[0, S.t('All')]].concat([6, 7, 8, 9].map(n => [n, S.num(n) + '+'])) },
+        { key: 'kal', label: () => S.t('Quality'), opts: () => [['', S.t('All')]].concat(this.qvals().map(q => [q, q])) }
+      ];
+      this.chips = this.defs.map((d, i) => S.btn('fchip', [el('span', { class: 'lbl', text: d.label() }), el('span', { class: 'val' }), el('span', { class: 'car' })], () => this.open(i)));
+      this.clear = S.btn('fclear', [el('span', { text: S.t('Clear|filter') }), el('span', { class: 'x', text: '✕' })], () => this.wipe());
+      this.bar = el('div', { class: 'fbar' }, this.chips.concat(this.clear));
+      this.drop = el('div', { class: 'drop glass' }); this.drop.hidden = true; this.openAt = -1;
+      this.note = el('p', { class: 'note' });
+      this.grid = new S.VList({ cols: 8, rowH: 37, draw: (it, i) => this.tile(it, i), pick: (it, i) => this.go(it, i), onFocus: it => { if (it) { this.note.className = 'note where'; this.note.textContent = it._where || ''; this.note.hidden = !it._where; } } });
+      this.grid.el.addEventListener('focusout', e => { if (!this.grid.el.contains(e.relatedTarget)) this.restore(); });
+      this.el = el('div', { class: 'page search' }, [el('div', { class: 'askbox glass' }, [S.icon('search'), this.input]), this.bar, this.note, this.drop, this.grid.el]);
+      this.paint(); this.hint();
+    }
+    show() { S.sky.set('live'); }
+    kinds() { return this.pick.tur === 'all' ? ['vod', 'series'] : [this.pick.tur]; }
+    active() { return this.pick.tur !== 'all' || this.pick.kat || this.pick.min || this.pick.kal; }
+    names() { const f = this.facets; if (!f) return []; const s = []; this.kinds().forEach(k => (f.cats[k] || []).forEach(c => { if (s.indexOf(c.name) < 0) s.push(c.name); })); return s.sort((a, b) => a.localeCompare(b)); }
+    qvals() { const f = this.facets; if (!f) return []; const s = []; this.kinds().forEach(k => (f.quals[k] || []).forEach(q => { if (s.indexOf(q) < 0) s.push(q); })); return s; }
+    catIds(kind) { if (!this.pick.kat || !this.facets) return null; return (this.facets.cats[kind] || []).filter(c => c.name === this.pick.kat).map(c => c.id); }
+    paint() {
+      this.chips.forEach((c, i) => { const d = this.defs[i], v = this.pick[d.key], opts = d.opts(), hit = opts.find(o => String(o[0]) === String(v)); c.classList.toggle('set', String(v) !== String(opts[0][0])); c.querySelector('.lbl').textContent = d.label(); c.querySelector('.val').textContent = hit ? hit[1] : ''; });
+      this.clear.hidden = !this.active() && !this.input.value.trim();
     }
     hint() { this.note.className = 'note'; this.note.textContent = S.t('If your phone is paired, text you type on its Remote page is searched here too.'); this.note.hidden = false; }
-    show() { S.sky.set('live'); }
-    typed() { if (this.input.value !== this.last) this.find(this.input.value); }
-    async find(q) {
-      const run = this.run = (this.run || 0) + 1, src = S.app.source, bad = []; this.last = q; if (!S.fold(q).trim()) { this.rows.set([]); return this.hint(); }
-      const tell = () => { if (run !== this.run || this.rows.rows.length) return; this.note.hidden = false; this.note.textContent = bad.length ? S.t('The list could not be loaded. Press OK to try again.') : S.t('No results for “{q}”.', { q }); if (bad.length) this.last = null; };
-      let also = []; const get = k => src.find(k, q, 60, also).catch(() => new Promise(r => setTimeout(r, 1500)).then(() => src.find(k, q, 60, also))).catch(e => { console.warn(e); bad.push(k); return []; });
-      this.note.hidden = true; this.rows.onEmpty = tell; let live = [];
-      /* Her sonuca hangi listeden ve hangi kategoriden (yolundan) geldiğini iliştir; kategori kanal kartında da görünür. */
-      const listName = (S.app.playlist && S.app.playlist.name) || '', maps = {};
-      const cat = k => src.cats ? src.cats(k).then(cs => { const m = {}; cs.forEach(c => { m[c.id] = c.name; }); maps[k] = m; }, () => {}) : Promise.resolve();
-      const mark = (card, it, k) => { const yol = (it.cats || []).map(c => maps[k] && maps[k][c]).filter(Boolean).join(', '); card._where = [listName, yol].filter(Boolean).join('  ›  '); return card; };
-      const rows = [{ id: 'v' + run, icon: 'vod', title: S.t('Movies'), w: 20, h: 30, cap: 4.4, load: () => Promise.all([get('vod'), cat('vod')]).then(([l]) => l), card: it => mark(V.poster(it, [it.rating ? '★ ' + S.num(it.rating) : '', it.year].filter(Boolean).join('  ')), it, 'vod'), pick: it => S.app.open(new V.Film(it)) },
-        { id: 's' + run, icon: 'series', title: S.t('Series'), w: 41, h: 23, load: () => Promise.all([get('series'), cat('series')]).then(([l]) => l), card: s => mark(V.wide(s, [s.year, S.genres(s.genre)].filter(Boolean).join(', ')), s, 'series'), pick: it => S.app.open(new V.Show(it)) },
-        { id: 'l' + run, icon: 'live', title: S.t('Channels'), w: 27, h: 15, cap: 8, load: () => Promise.all([get('live'), cat('live')]).then(([l]) => { l.forEach(c => { c.group = c.cats && maps.live && maps.live[c.cats[0]]; }); live = l; return l; }), card: c => mark(V.channel(c, c.group), c, 'live'), pick: (c, i) => S.app.play(c, live, i) }];
-      this.rows.set(rows); await Promise.all(this.rows.rows.map(r => r.busy)); if (run === this.run && !this.rows.rows.length) tell();
-      /* Aynı filmin öteki dildeki adı (S.alias) biraz sonra gelir: yeni sonuç getiriyorsa eklenir, kullanıcı sonuçlara inmişse ekran değişmez. */
-      also = await S.alias(q); if (run !== this.run || !also.length || this.rows.has() || S.app.page !== this) return;
-      const more = await Promise.all(['vod', 'series'].map(get)); if (run !== this.run || this.rows.has() || !more.some((l, i) => l.length > ((this.rows.rows.find(r => r.id === 'vs'[i] + run) || {}).items || []).length)) return;
-      this.note.hidden = true; this.rows.set(rows.map((r, i) => Object.assign({}, r, i < 2 ? { id: r.id + '+', load: () => Promise.resolve(more[i]) } : {})), true);
+    restore() { if (!this.active() && !this.input.value.trim()) return this.hint(); this.note.className = 'note'; if (!this.grid.items.length) { this.note.hidden = false; const t = this.input.value.trim(); this.note.textContent = t ? S.t('No results for “{q}”.', { q: t }) : S.t('Nothing matches these filters.'); } else this.note.hidden = true; }
+    ensure() { return this.facets ? Promise.resolve(this.facets) : (this.loading || (this.loading = (async () => { const src = S.app.source, cats = {}, quals = {}; if (src) await Promise.all(['vod', 'series', 'live'].map(async k => { cats[k] = await src.cats(k).catch(() => []); quals[k] = await src.quals(k).catch(() => []); })); return (this.facets = { cats, quals }); })())); }
+    async open(i) {
+      this.openAt = i; const d = this.defs[i];
+      if ((d.key === 'kat' || d.key === 'kal') && !this.facets) { this.drop.hidden = false; this.drop.textContent = ''; this.drop.appendChild(el('div', { class: 'opt dim', text: S.t('Loading…') })); this.place(i); try { await this.ensure(); } catch (e) {} if (this.openAt !== i) return; }
+      this.fill(i);
     }
-    text(t) { this.input.value = t; this.input.blur(); this.find(t).then(() => { if (S.app.page === this) { S.app.zone = 'page'; this.rows.focus(); } }); }
-    enter() { return this.rows.rows.length && this.inRows ? this.rows.focus() : S.focus(this.input); }
+    fill(i) {
+      const d = this.defs[i], cur = this.pick[d.key]; this.drop.textContent = ''; this.drop.hidden = false;
+      d.opts().forEach(([val, label]) => { const on = String(val) === String(cur); this.drop.appendChild(S.btn('opt' + (on ? ' on' : ''), [el('span', { text: label }), on ? S.icon('check') : null], () => this.choose(d.key, val))); });
+      this.place(i); S.focus(this.drop.querySelector('.opt.on') || this.drop.firstChild);
+    }
+    place(i) { this.drop.style.left = (this.bar.offsetLeft + this.chips[i].offsetLeft) + 'px'; }
+    choose(key, val) { this.pick[key] = val; this.shut(); this.paint(); this.query(); }
+    shut() { this.drop.hidden = true; this.drop.textContent = ''; const c = this.chips[this.openAt]; this.openAt = -1; if (c) S.focus(c); }
+    wipe() { this.pick = { tur: 'all', kat: '', min: 0, kal: '' }; this.input.value = ''; this.last = ''; this.paint(); this.grid.set([]); this.hint(); S.focus(this.input); }
+    typed() { if (this.input.value !== this.last) this.query(); }
+    async query() {
+      const run = this.run = (this.run || 0) + 1, src = S.app.source, text = this.input.value.trim(); this.last = this.input.value; this.paint();
+      if (!src || (!this.active() && !text)) { this.grid.set([]); return this.hint(); }
+      if ((this.pick.kat || this.pick.kal) && !this.facets) { try { await this.ensure(); } catch (e) {} if (run !== this.run) return; }
+      this.note.hidden = true; const ks = this.kinds(), live = ks[0] === 'live';
+      this.grid.cols = live ? 6 : 8; this.grid.rowH = live ? 21 : 37;
+      this.catmap = {}; if (this.facets) ks.forEach(k => { const m = {}; (this.facets.cats[k] || []).forEach(c => { m[c.id] = c.name; }); this.catmap[k] = m; });
+      const also = text ? await S.alias(text).catch(() => []) : []; if (run !== this.run) return;
+      let bad = false; const parts = await Promise.all(ks.map(k => src.sift(k, { cats: this.catIds(k), min: this.pick.min, q: this.pick.kal || null, text: text || null, also: also, n: 240 }).then(r => r.items, () => { bad = true; return []; })));
+      if (run !== this.run) return;
+      const items = [].concat.apply([], parts).slice(0, 640); this.items = items; this.grid.set(items, 0); this.bad = bad && !items.length;
+      if (!items.length) { this.note.className = 'note'; this.note.hidden = false; this.note.textContent = bad ? S.t('The list could not be loaded. Press OK to try again.') : text ? S.t('No results for “{q}”.', { q: text }) : S.t('Nothing matches these filters.'); }
+    }
+    tile(it) {
+      if (!it) return el('div', { class: 'card poster' }, [el('div', { class: 'face' })]);
+      const name = (this.catmap && this.catmap[it.kind] && this.catmap[it.kind][(it.cats || [])[0]]) || '', who = (S.app.playlist && S.app.playlist.name) || '';
+      it._where = [who, name].filter(Boolean).join('  ›  ');
+      if (it.kind === 'live') return V.channel(it, name);
+      const cap = it.kind === 'series' ? [it.year, S.genres(it.genre)].filter(Boolean).join(', ') : [it.rating ? '★ ' + S.num(it.rating) : '', it.year].filter(Boolean).join('  ');
+      return V.poster(it, cap);
+    }
+    go(it) { if (!it) return; if (it.kind === 'live') { const ll = this.items.filter(x => x.kind === 'live'); return S.app.play(it, ll, ll.indexOf(it)); } return S.app.open(it.kind === 'series' ? new V.Show(it) : new V.Film(it)); }
+    text(t) { this.input.value = t; this.input.blur(); this.paint(); this.query().then(() => { if (S.app.page === this && this.grid.items.length) { S.app.zone = 'page'; this.grid.focus(0); } }); }
+    enter() { return S.focus(this.input); }
     key(k) {
       const act = document.activeElement;
+      if (!this.drop.hidden) {
+        const opts = Array.from(this.drop.children), i = opts.indexOf(act);
+        if (k === 'up') return i > 0 ? S.focus(opts[i - 1]) : true;
+        if (k === 'down') return i < opts.length - 1 ? S.focus(opts[i + 1]) : true;
+        if (k === 'ok') return act.run ? act.run() : true;
+        this.shut(); return true;
+      }
       if (act === this.input) {
         if (k === 'up' || k === 'back') { act.blur(); return 'nav'; }
-        if (k === 'down' || k === 'ok') { if (this.rows.rows.length) { act.blur(); this.inRows = true; return this.rows.focus(); } return this.last !== act.value ? this.find(act.value) : null; }
+        if (k === 'down') { act.blur(); return S.focus(this.chips[0]); }
+        if (k === 'ok') { act.blur(); if (this.bad || this.input.value !== this.last) this.query(); return S.focus(this.chips[0]); }
         return false;
       }
-      if (k === 'back') { this.inRows = false; return S.focus(this.input); }
-      if (!this.rows.key(k) && k === 'up') { this.inRows = false; S.focus(this.input); }
+      if (this.bar.contains(act)) {
+        const row = this.chips.concat(this.clear), i = row.indexOf(act);
+        if (k === 'left') return i > 0 && S.focus(row[i - 1]);
+        if (k === 'right') return i < row.length - 1 && S.focus(row[i + 1]);
+        if (k === 'up') return S.focus(this.input);
+        if (k === 'down') return this.grid.items.length ? this.grid.focus(0) : S.focus(this.input);
+        if (k === 'ok') return act.run && act.run();
+        if (k === 'back') return S.focus(this.input);
+        return false;
+      }
+      if (k === 'ok') return act.run && act.run();
+      if (k === 'back') return S.focus(this.chips[0]);
+      if (!this.grid.key(k) && k === 'up') return S.focus(this.chips[0]);
     }
   };
 

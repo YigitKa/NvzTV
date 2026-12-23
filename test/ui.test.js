@@ -216,6 +216,8 @@ test('altyazı: yerli yapımda kendiliğinden açılmaz, yabancıda açılır, k
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/player.js'), 'utf8'), ctx); const P = S.player; Object.assign(P, { report() {}, redrawSheet() {}, select() {}, text() {} });
     const fresh = o => Object.assign(P, { subs: [{ id: 'm0', lang: 'tur' }], audios: [{ id: '1', lang: 'eng' }], audio: '1', sub: '-1', wishSub: null, ext: null, home: false }, o);
     fresh({}); P.autoSub(); assert.equal(P.sub, 'm0'); fresh({ home: true }); P.autoSub(); assert.equal(P.sub, '-1'); fresh({ home: true, sub: 'm0' }); P.autoSub(); assert.equal(P.sub, '-1', 'sonradan anlaşılırsa kapanır');
+    fresh({ audios: [{ id: '1', lang: '' }], audio: '1' }); P.autoSub(); assert.equal(P.sub, '-1', 'etiketsiz tek ses: altyazı açılmaz');
+    fresh({ audios: [{ id: '1', lang: 'tur' }], audio: '1' }); P.autoSub(); assert.equal(P.sub, '-1', 'tek yerel dil sesi: altyazı açılmaz');
     fresh({ wishKey: 'd1', sub: 'm0' }); P.setSub('-1'); assert.equal(store.choice.d1.sub, 'off'); P.sub = '-1'; P.autoSub(); assert.equal(P.sub, '-1'); P.setSub('m0'); assert.equal(store.choice.d1.sub, 'tur');
   } finally { S.db.get = get; S.db.set = set; }
 });

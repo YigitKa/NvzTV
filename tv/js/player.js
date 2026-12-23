@@ -154,11 +154,13 @@
       this.autoSub();
     },
     findTrack(list, lang) { return (lang ? (list.find(t => !t.forced && S.sameLang(t.lang, lang)) || list.find(t => t.lang === lang) || list.find(t => S.sameLang(t.lang, lang)) || {}).id : undefined); },
-    /* Ses zaten altyazı dilindeyse kendiliğinden yalnızca yabancı konuşmaların çevirisi açılır; elle seçim her zaman geçerlidir. */
+    /* Altyazı varsayılanı: duyulan ses kullanıcının dilindeyse altyazı açılmaz (yalnızca varsa forced/yabancı-konuşma izi); ses başka dildeyse kullanıcının dilinde altyazı açılır. Ses izi etiketsiz ve tekse yabancı ses yok sayılır; yerli yapımda ülkenin dili esas alınır. Elle seçim her zaman geçerlidir. */
     autoSub() {
       if (this.ext) { this.sub = 'ext'; return; }
       if (this.wishSub === 'off') return;
-      const heard = this.home && this.audios.length < 2 ? S.tongue(S.country) : (this.audios.find(t => t.id === this.audio) || {}).lang, lang = this.wishSub || S.prefs.subLang;
+      const lang = this.wishSub || S.prefs.subLang, cur = this.audios.find(t => t.id === this.audio) || {};
+      /* Tek ses izi: yerli yapımda ülkenin dili; etiketliyse kendi dili; etiketsizse yabancı ses yok sayılıp ekranın dili sayılır. Çok ses izinde çalan izin dili. */
+      const heard = this.audios.length < 2 ? (this.home ? S.tongue(S.country) : S.langCode(cur.lang) ? cur.lang : lang) : cur.lang;
       const id = !this.wishSub && S.sameLang(heard, lang) ? (this.subs.find(t => t.forced && S.sameLang(t.lang, lang)) || {}).id : this.findTrack(this.subs, lang);
       if (id !== undefined && id !== this.sub) this.setSub(id, true); else if (id === undefined && this.sub !== '-1') this.setSub('-1', true);
     },

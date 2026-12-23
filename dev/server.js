@@ -11,17 +11,19 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 function send(res, type, data) { res.writeHead(200, { 'Content-Type': type, 'Content-Length': Buffer.byteLength(data), 'Cache-Control': 'no-store' }); res.end(data); return true; }
 
 /* Deneme listesindeki film ve dizilere gerçek afiş ve görsel giydirir (TVmaze), tasarım gerçeğe yakın görülsün diye. İnternet yoksa çizimler kalır. */
-let shows = [];
+let shows = []; // --afis: başka bir dosyadan açılınca da giydir (ekran görüntüsü betikleri)
 const pics = {}, get = u => fetch('https://api.tvmaze.com' + u).then(r => (r.ok ? r.json() : []), () => []);
 const back = s => pics[s.id] || (pics[s.id] = get('/shows/' + s.id + '/images').then(l => { const b = l.filter(i => i.type === 'background' && i.resolutions.original.width >= 1280)[0]; return b ? b.resolutions.original.url : ''; }));
-const ready = process.argv.includes('--cizim') || require.main !== module ? Promise.resolve() : Promise.all([get('/shows?page=0'), get('/shows?page=1')]).then(l => { shows = l.flat().filter(s => s.image && s.rating.average).sort((a, b) => b.weight - a.weight).slice(0, 320); });
+const ready = process.argv.includes('--cizim') || (require.main !== module && !process.argv.includes('--afis')) ? Promise.resolve() : Promise.all([get('/shows?page=0'), get('/shows?page=1')]).then(l => { shows = l.flat().filter(s => s.image && s.rating.average).sort((a, b) => b.weight - a.weight).slice(0, 320); });
+const text = s => (s.summary || '').replace(/<[^>]+>/g, '').trim(), year = s => (s.premiered || '').slice(0, 4);
+const cast = s => s.cast || (s.cast = get('/shows/' + s.id + '/cast').then(l => [...new Set(l.map(c => c.person.name))].slice(0, 6).join(', ')));
 async function dress(q, d) {
   await ready; if (!shows.length) return d;
   const vod = i => shows[(i * 7 + 40) % shows.length], ser = i => shows[i % shows.length], now = Math.floor(Date.now() / 1000);
-  if (q.action === 'get_vod_streams') d.forEach(v => { const s = vod(v.stream_id - 5000); v.name = s.name; v.stream_icon = s.image.medium; v.rating = s.rating.average; v.added = String(now - (v.stream_id - 5000) * 3600); });
-  if (q.action === 'get_series') await Promise.all(d.map(async v => { const s = ser(v.series_id - 9000), b = await back(s); Object.assign(v, { name: s.name, cover: s.image.medium, rating: s.rating.average, genre: s.genres.slice(0, 2).join(', '), backdrop_path: b ? [b] : [], last_modified: String(now - (v.series_id - 9000) * 7200) }); }));
-  if (q.action === 'get_vod_info') { const s = vod(q.vod_id - 5000), b = await back(s); Object.assign(d.info, { genre: s.genres.slice(0, 2).join(', '), rating: s.rating.average, backdrop_path: b ? [b] : [] }); }
-  if (q.action === 'get_series_info') { const b = await back(ser(q.series_id - 9000)); if (b) Object.values(d.episodes).flat().forEach(e => { (e.info = e.info || {}).movie_image = b; }); }
+  if (q.action === 'get_vod_streams') d.forEach(v => { const s = vod(v.stream_id - 5000); Object.assign(v, { name: s.name, year: year(s), genre: s.genres.join(', '), plot: text(s) }); v.stream_icon = s.image.medium; v.rating = s.rating.average; v.added = String(now - (v.stream_id - 5000) * 3600); });
+  if (q.action === 'get_series') await Promise.all(d.map(async v => { const s = ser(v.series_id - 9000), b = await back(s); Object.assign(v, { name: s.name, cover: s.image.medium, rating: s.rating.average, genre: s.genres.join(', '), releaseDate: s.premiered, plot: text(s), backdrop_path: b ? [b] : [], last_modified: String(now - (v.series_id - 9000) * 7200) }); }));
+  if (q.action === 'get_vod_info') { const s = vod(q.vod_id - 5000), b = await back(s), c = await cast(s); Object.assign(d.info, { name: s.name, releasedate: s.premiered, plot: text(s), cast: c || d.info.cast, director: '', genre: s.genres.join(', '), rating: s.rating.average, backdrop_path: b ? [b] : [] }); }
+  if (q.action === 'get_series_info') { const s = ser(q.series_id - 9000), b = await back(s); d.info.plot = text(s); d.info.cast = await cast(s); if (b) Object.values(d.episodes).flat().forEach(e => { (e.info = e.info || {}).movie_image = b; }); }
   return d;
 }
 

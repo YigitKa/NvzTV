@@ -63,7 +63,8 @@ The page is painted by a slow processor. What a computer does in 1 ms can take 1
 - It can open an HTTP port, which is how the phone page works without a server elsewhere.
 - UDP multicast works too: the service can join 224.0.0.251:5353 next to the TV's own responder and answer for a `.local` name. Port 80 is refused with `EACCES`, so the address keeps its port number.
 - YouTube's cast interface (DIAL) answers 401 to requests from inside the TV. Launch the app with the video address instead.
-- Turning the TV off from an app with `webapis.remotepower` is not allowed. The TV's own remote-control connection accepts `KEY_POWER` after the person confirms it once on the TV.
+- Turning the TV off from an app with `webapis.remotepower` is not allowed. The TV's own remote-control connection (`wss://…:8002`) can send `KEY_POWER`, but only if the TV accepts the connection. On our 2022 model it refuses every connection that comes from the TV itself, within 0.3 seconds and without asking (`ms.channel.timeOut`), whatever the name, the address or the token. The same connection from a computer on the network does ask. There is no menu setting that changes this.
+- So the remote on the phone and computer page does not use that connection while NvzTV is on the screen: the service hands the key to the page, which acts as if the button was pressed. Volume goes through `tizen.tvaudiocontrol` (privilege `tv.audio`) and works over other apps too. Moving around inside another app is only possible on TVs that accept the connection.
 
 ## Installing and looking inside
 

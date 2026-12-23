@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://superapp.local/tv" version="1.7.0" viewmodes="maximized">
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://superapp.local/tv" version="1.7.1" viewmodes="maximized">
     <access origin="*" subdomains="true"></access>
     <tizen:application id="SprAppTV01.NvzTV" package="SprAppTV01" required_version="5.0"/>
     <content src="index.html"/>
@@ -13,6 +13,7 @@
     <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
     <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
     <tizen:privilege name="http://tizen.org/privilege/tv.window"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.audio"/>
     <tizen:profile name="tv-samsung"/>
     <tizen:service id="SprAppTV01.Service">
         <tizen:content src="service/index.js"/>

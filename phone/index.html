@@ -160,9 +160,9 @@
       <button type="button" id="dosya-ac">{{sub}}[[Send a subtitle file]]</button>
       <input id="dosya" type="file" hidden>
     </div>
-    <div id="pad"><span class="dokunmali">[[In the browser, slide your finger to move the mouse and tap to click]]</span><span class="fareli">[[In the TV’s browser, drag here to move the mouse and click here to click]]</span></div>
+    <div id="pad"><span class="dokunmali">[[Slide here to move the selection, tap for OK]]</span><span class="fareli">[[Drag here to move the selection, click for OK]]</span></div>
     <form class="yaz" id="f-yaz">
-      <input id="yazi" aria-label="[[Text to type on the TV]]" placeholder="[[Type on the TV from here]]" autocapitalize="off" autocomplete="off" enterkeyhint="send">
+      <input id="yazi" aria-label="[[Text to type on the TV]]" placeholder="[[Type on the TV]]" autocapitalize="off" autocomplete="off" enterkeyhint="send">
       <button type="submit">{{keyboard}}[[Type]]</button>
     </form>
     <p class="fareli ipucu" style="margin-top:16px">[[On the keyboard, the arrows move, Enter is OK, Esc or Backspace goes back, and the space bar pauses. In the box above, keys type text.]]</p>
@@ -344,7 +344,7 @@
   /* Klavye: Kumanda sekmesinde oklar, Enter ve Esc/Backspace TV'ye gider. Yazı kutusundayken yazıya; Esc kutudan çıkarır. Tab ile gelinen düğmede Enter o düğmeye basar. */
   const TUS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back', Backspace: 'back' }; let sonTus = 0;
   addEventListener('keydown', e => {
-    const key = TUS[e.key], a = document.activeElement; if ((!key && e.key !== ' ') || $('s-kumanda').hidden || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    const key = TUS[e.key], a = document.activeElement; if ((!key && e.key !== ' ') || !(genis && genis.on ? genis.klavye : !$('s-kumanda').hidden) || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
     if (!key) { if (calan && calan.dur && !(a && a.matches('input,select,textarea,button'))) { e.preventDefault(); if (!e.repeat) durdur(); } return; } // boşluk: duraklat
     if (e.key === 'Escape' && !$('kart').hidden) return; // önce açık kart kapanır
     if (a && a.matches('input,select,textarea')) { if (e.key === 'Escape') a.blur(); return; } if (a && a.matches('button') && e.key === 'Enter') return;
@@ -426,6 +426,7 @@
     if (izle.mesgul || izle.sira >= izle.toplam) return; const run = izle.run; izle.mesgul = true; $('afis-son').textContent = T('Loading…');
     const r = await tv('page', { kind: izle.tur, cat, from: izle.sira, n: 30 }); if (run !== izle.run) return; izle.mesgul = false; if (!r.ok) return r.code === 'closed' ? (izle.liste = null, yok(r)) : ($('afis-son').textContent = r.message);
     izle.sira += r.items.length; izle.toplam = r.items.length ? r.total : izle.sira; r.items.forEach(x => $('afis').appendChild(kutu(x))); $('afis-son').textContent = '';
+    if (tab === 'izle' && $('afis-son').getBoundingClientRect().top < innerHeight + 900) sayfa(); // parça ekranı doldurmadıysa gözcü bir daha haber vermez
   }
   new IntersectionObserver(l => { if (l[0].isIntersecting && tab === 'izle' && izle.sira) sayfa(); }, { root: document.querySelector('main'), rootMargin: '900px' }).observe($('afis-son'));
   for (const b of document.querySelectorAll('[data-tur]')) b.onclick = () => { if (izle.tur === b.dataset.tur) return; izle.tur = b.dataset.tur; klasorler(); sayfa(true); };
@@ -445,11 +446,11 @@
     const run = ++kartRun, k = $('kart-ic'); if ($('kart').hidden) { odak = document.activeElement; history.pushState({ kart: 1 }, ''); } $('kart').hidden = false; $('kart').scrollTop = 0; document.body.style.overflow = 'hidden'; say(''); k.textContent = '';
     k.appendChild(yap('h1', '', x.name)).style.margin = '84px 2px 6px'; k.appendChild(yap('p', '', T('Getting it from the TV…'))); if (genis && genis.on) genis.kart(x); $('kapat').focus();
     const r = await tv('about', { kind: x.kind, it: x.it }); if (run !== kartRun) return; if (!r.ok) { k.lastChild.textContent = r.message; return; } k.textContent = ''; if (genis && genis.on) genis.kart(r); const sol = k.appendChild(yap('div', 'sol')), sag = yap('div', 'sag');
-    const g = r.back || r.pic, u = yap('div', 'ust'); if (g) { const i = yap('img'); i.alt = ''; i.src = g; i.onerror = () => i.remove(); if (!r.back) i.style.objectPosition = '50% 20%'; u.appendChild(i); } sol.appendChild(u); sol.appendChild(yap('h1', '', r.name));
+    const gen = genis && genis.on, g = gen ? r.pic && S.pic(r.pic, 'w500') : r.back || r.pic, u = yap('div', 'ust'); if (g) { const i = yap('img'); i.alt = ''; i.src = g; i.onerror = () => i.remove(); if (!r.back && !gen) i.style.objectPosition = '50% 20%'; u.appendChild(i); } sol.appendChild(u); sol.appendChild(yap('h1', '', r.name));
     sol.appendChild(yap('p', 'bilgi', [r.rating ? T('Rating {n}', { n: r.rating.toLocaleString(YEREL) }) : '', r.year, r.length ? saat(r.length) : '', r.genre].filter(Boolean).join(', ')));
     const oyna = (yazi, q, cls) => { const b = yap('button', cls); b.type = 'button'; b.innerHTML = SIMGE.play; b.appendChild(document.createTextNode(yazi)); b.onclick = () => baslat(b, Object.assign({ kind: r.kind, it: r.it }, q)); return b; };
     if (r.kind === 'series') sol.appendChild(oyna(r.next.says, { ep: r.next.it }, 'ana')); else { sol.appendChild(oyna(r.left ? T('Resume on the TV, {time} left', { time: r.left }) : T('Play on the TV'), {}, 'ana')); if (r.left) sol.appendChild(oyna(T('Start from the beginning'), { first: 1 })); }
-    if (r.plot) sol.appendChild(yap('p', 'ozet', r.plot)); if (r.director) sol.appendChild(yap('p', '', T('Director') + ': ' + r.director)); if (r.cast) sol.appendChild(yap('p', '', T('Cast') + ': ' + r.cast)); if (r.kind !== 'series') return;
+    if (r.plot) sol.appendChild(yap('p', 'ozet', r.plot)); for (const [ad, l] of [[T('Director'), r.director], [T('Cast'), r.cast]]) if (l) { const p = yap('p', '', ad + ': ' + (gen ? '' : l)); if (gen) l.split(', ').forEach((n, i) => { if (i) p.appendChild(document.createTextNode(', ')); if (!(r.who || []).includes(n)) return p.appendChild(document.createTextNode(n)); const b = yap('button', 'y ad-sor', n); b.type = 'button'; b.onclick = () => genis.kisi(r.kind, n); p.appendChild(b); }); sol.appendChild(p); } if (r.kind !== 'series') return;
     const s = yap('div', 'serit klasor'), l = yap('div'); s.style.marginTop = '20px'; const sezon = n => {
       Array.from(s.children).forEach((b, i) => b.setAttribute('aria-pressed', i === n)); l.textContent = '';
       for (const e of r.seasons[n].eps) { const b = yap('button', 'bolum'), t = yap('span'), ad = e.name ? e.num + '. ' + e.name : T('Episode {n}', { n: e.num }); b.type = 'button'; b.appendChild(kare(e)); t.appendChild(yap('span', 'ad', ad)); const alt = [e.length ? saat(e.length) : '', e.p ? T('{n}% watched', { n: e.p }) : ''].filter(Boolean).join(', '); if (alt) t.appendChild(yap('small', '', alt)); b.appendChild(t); b.onclick = () => baslat(b, { kind: r.kind, it: r.it, ep: e.it }); l.appendChild(b); }

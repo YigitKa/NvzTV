@@ -1,18 +1,86 @@
-# NvzTV: Samsung Tizen TV'ler için ana ekran ve IPTV oynatıcı
+# NvzTV
 
-[English](README.md)
+**Samsung TV'ler için ana ekran ve IPTV oynatıcı. Bilgisayarını evin en iyi kumandasına çeviren bir web sayfasıyla birlikte gelir.**
+
+[English](README.md) &nbsp; [Web arayüzü](#web-arayüzü) &nbsp; [Kurulum](#kurulum) &nbsp; [Gizlilik](#gizlilik) &nbsp; [Kendi Tizen uygulaman](#kendi-tizen-tv-uygulamanı-mı-yazıyorsun)
 
 [![Canlı demo](https://img.shields.io/badge/▶%20demo-canl%C4%B1-2ea44f.svg)](https://yigitka.github.io/NvzTV/) ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
 
-NvzTV, **Tizen kullanan Samsung televizyonlar** için açık kaynaklı bir ana ekrandır. Yüklü uygulamaların, kendi IPTV listen (Xtream hesabı ya da M3U adresi), hava durumu ve HDMI'daki cihazların kumandaya göre yapılmış tek bir ekranda durur. Karekodu okutunca telefonun klavye, kumanda ve film seçici olur; telefona bir şey kurulmaz.
+![Ana ekrandan birkaç tuşla filme](docs/gezinti.webp)
 
-Düz JavaScript ile yazılmış bir web uygulaması ve arka planda çalışan küçük bir servistir: çerçeve, derleyici, sunucu, hesap ve kullanım takibi yok. İngilizce ve Türkçe hazır gelir, yeni bir dil tek bir JSON dosyasıdır.
+Uygulamaların, kendi IPTV listen, hava durumu ve oyun konsolun tek ekranda, kumandanın ok tuşlarına göre yapılmış hâlde durur. TV'nin adresini bilgisayarda açınca aynı arşiv gerçek filtrelerle ve fareyle karşına gelir. Telefonda ise klavye, dokunmatik alan ve film seçici olur.
 
-**[▶ Canlı demoyu dene](https://yigitka.github.io/NvzTV/)** — tüm TV ekranı tarayıcında, örnek uygulamalar, kanallar ve filmlerle çalışır. TV, hesap ya da kurulum gerekmez. (Telefon bağlantısı gerçek bir TV ister, orada çalışmaz.)
+**Tizen kullanan Samsung televizyonlar** için sıradan bir uygulamadır ve düz JavaScript ile yazılmıştır: çerçeve, sunucu, hesap ve kullanım takibi yok. Türkçe ve İngilizce hazır gelir, yeni bir dil tek bir JSON dosyasıdır.
 
-![Ana ekran](docs/ana-ekran.jpg)
+### [▶ Canlı demoyu dene](https://yigitka.github.io/NvzTV/)
+
+Tüm TV ekranı tarayıcında örnek uygulamalar, kanallar ve filmlerle çalışır. Ok tuşlarını, Enter'ı ve Esc'yi kullan. GitHub linkleri aynı sekmede açar: bu sayfa açık kalsın istersen Ctrl'ye (Mac'te ⌘) basarak tıkla. Aşağıdaki web arayüzü gerçek bir TV ister, demoda yoktur.
 
 > **NvzTV'nin içinde kanal, film ya da liste yoktur ve verilmez.** Yalnızca senin eklediğin listeyi oynatır. İzleme hakkın olan bir liste kullanmak senin sorumluluğundur.
+
+## Web arayüzü
+
+TV, ev ağına bir sayfa sunar. Bilgisayarda **`http://nevzat.local:8787`** adresini aç, "Kodu TV'de göster"e bas, altı rakamı bir kez yaz; hazırsın. Bir şey kurulmaz, arada bulut yoktur.
+
+![Bilgisayarda film listesini filtreleyip TV'de başlatmak](docs/web-filtre.webp)
+
+**Listene istediğini sor.** Tür, yıl, puan, süre, kalite, oyuncu ya da yönetmen, konusunda geçen bir söz, eklenme tarihi, izleyip izlemediğin: hepsini birlikte kullan. Her türün yanında kaç yapım kaldığı yazar, çubuklar nerede toplandıklarını gösterir. Bir türe bir kez basınca istersin, iki kez basınca dışarıda bırakırsın. Denediğimiz listede 25.000 kayıt var; bir filtre saniyenin beşte birinde yanıt veriyor.
+
+**Kumanda hep yanında.** Kenarda durur, tepesinde o an oynayan görünür: ileri geri sar, duraklat, altyazıyı, sesi ve ses düzeyini değiştir. Kumandaya tıklayınca klavyen de kumanda olur: oklar, Tamam için Enter, Geri için Esc ya da Backspace. Sayfaya tıklayınca klavye yine senindir.
+
+**Ne istersen bırak.** Aramak için herhangi bir yerde yazmaya başla. Link yapıştır, TV'de açılsın. `.srt` ya da `.vtt` dosyasını sayfaya bırak, filme altyazı gelsin.
+
+| | |
+|---|---|
+| ![Bilgisayarda ana sayfa](docs/web-ana.jpg) | ![Bölümleriyle bir dizi](docs/web-dizi.jpg) |
+| **Ana sayfa:** uygulamaların, hava durumu, yarım kalanlar | **Dizi:** bölümü seç, TV'de başlasın |
+
+Ağın `nevzat.local` adını bulamazsa TV'nin Telefon sayfasında yazan IP adresini kullan; iki adres ayrı ayrı, birer kez eşleştirilir. Kumanda NvzTV'nin içinde gezer, ses düzeyini her yerde değiştirir; başka uygulamaların içinde yalnızca TV izin verirse çalışır.
+
+### Telefonda
+
+TV'deki karekodu okut, çıkan kodu yaz; telefonun ikinci kumandan olsun.
+
+| | | | |
+|---|---|---|---|
+| ![Link gönder](docs/telefon-gonder.jpg) | ![Film seç](docs/telefon-izle.jpg) | ![Kumanda ve klavye](docs/telefon-kumanda.jpg) | ![Listeni ekle](docs/telefon-ayarlar.jpg) |
+| **Gönder:** link ya da arama | **İzle:** film seç | **Kumanda,** dokunmatik alan, klavye | **Ayarlar:** listeni ekle |
+
+**Eşleştirme** her cihazda bir kez yapılır. Kod 3 dakika geçerlidir, beş yanlış denemeden sonra eşleştirme 10 dakika kilitlenir. TV'de Ayarlar → Eşleşmiş cihazlar bütün cihazları listeler; sildiğin cihazın erişimi o anda biter.
+
+## Hep bir sonraki var
+
+![Jenerik akarken sonraki bölüm geri sayıyor](docs/sonraki-bolum.webp)
+
+**Sonraki bölüm kendiliğinden başlar.** Bitime on saniye kala bir kart geri sayar. Hemen geçmek için Tamam'a bas ya da jeneriği izle. Bölüm listesi, video oynarken yanında açılır. Kumandaya hiç dokunmadan yedi bölüm geçerse NvzTV hâlâ orada mısın diye sorar.
+
+**Film kara ekranla değil, öneriyle biter.** Önce devam filmleri, sonra kendi listenden az önce izlediğine benzeyenler gelir.
+
+![Film bitince gelen öneriler](docs/oneriler.jpg)
+
+**Her şey bıraktığın yerden sürer.** Filmler, bölümler ve diziler kaldığın yerden devam eder, yeni bölümler işaretlenir, altyazı ve ses tercih ettiğin dilde açılır. Kendi ülkenin yapımlarında altyazı kendiliğinden açılmaz.
+
+## Ekranın geri kalanı
+
+| | |
+|---|---|
+| ![Ana ekran](docs/ana-ekran.jpg) | ![Canlı TV](docs/canli-tv.jpg) |
+| **Ana ekran.** Uygulamaların kendi simgeleriyle durur, son kullandığın başta gelir. Gökyüzü şehrindeki saate ve havaya göre değişir. | **Canlı TV.** Tam ekran yayının üstünde program rehberi, izlerken açılan kanal paneli, logolar ve favoriler. |
+
+- **Uygulamalar:** Liste ve simgeler TV'nden gelir, ayar gerekmez. Kutularda, yüklü platformların yeni bölümleri görünür.
+- **Arama:** Yazdıkça film, dizi ve kanal bulur; filmin öteki dildeki adını da tanır.
+- **Altyazı:** Videonun içindekiler, Samsung oynatıcısının göstermediği MP4 altyazıları dahil; ya da telefondan veya bilgisayardan gönderdiğin dosya.
+- **HDMI cihazları:** Konsolun ya da kutun kendi kutusunu alır. Ad verirsen logosu aranır.
+- **Home tuşu:** Samsung ekranı yerine NvzTV'ye döner. İstemezsen kapatılır.
+- **Uyku zamanlayıcısı, kapatma ve yeniden başlatma** koltuktan kalkmadan; uygulamaların kendi kumanda bağlantısını kullanmasına izin veren TV'lerde. Denediğimiz 2022 model izin vermiyor ([ayrıntısı](docs/tizen-notes.md#background-service)).
+
+### Nevzat
+
+![Ekran koruyucu Nevzat](docs/nevzat.webp)
+
+Saatin yanındaki kedi. Seçtiğin kutuya bakar, sen bir şey yapmayınca sıkılır, üzerinde durursan ekran koruyucu olur. Gece uyuklar.
+
+<sub>TV ekran görüntüsü almaya izin vermiyor; bu görüntüler bilgisayarda, gerçek bir TV'nin uygulama simgeleri ve uydurma bir listeyle hazırlandı. *Yüksek Raf* ne yazık ki gerçek bir film değil. Öteki afişler [TVmaze](https://www.tvmaze.com)'den.</sub>
 
 ## Sana göre mi?
 
@@ -20,48 +88,10 @@ Düz JavaScript ile yazılmış bir web uygulaması ve arka planda çalışan k�
 |---|---|
 | Samsung TV'de son kullandığın uygulamanın başta durduğu sade bir ana ekran | LG webOS, Android TV, Fire TV ya da Roku |
 | Tizen'de program rehberi, dizi, kaldığın yerden devam ve altyazı destekli bir IPTV oynatıcı | Samsung mağazasından inen bir uygulama: bu, geliştirici moduyla kurulur |
-| Telefondan yazı yazmak, link göndermek ve TV'yi kumanda etmek | Plex, Jellyfin ya da Emby istemcisi: [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen) ya da kendi uygulamaları |
+| Bilgisayardan ya da telefondan seçmek, yazmak ve TV'yi yönetmek | Plex, Jellyfin ya da Emby istemcisi: [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen) ya da kendi uygulamaları |
 | Kendi Tizen TV uygulamanı yazarken bakacağın çalışan bir örnek | TV'nin sistem yazılımını değiştirmek: NvzTV sıradan bir uygulamadır |
 
-## Neler yapar
-
-- **Uygulamalar:** Liste ve simgeler TV'nden gelir, ayar gerekmez. Hangilerinin görüneceğini Ayarlar'dan seçersin. Kutularda, yüklü platformların yeni bölümleri görünür.
-- **Canlı TV:** Tam ekran yayın üstünde program rehberi, izlerken açılan kanal paneli, kanal logoları, favoriler.
-- **Filmler ve diziler:** Afişler, türler, iki dilde arama, kaldığın yerden devam, geri sayımla sonraki bölüm, yeni bölüm işareti, tercih ettiğin dilde altyazı ve ses. Kendi ülkenin yapımlarında altyazı kendiliğinden açılmaz.
-- **Altyazı:** Videonun içindekiler (Samsung oynatıcısının göstermediği MP4 altyazıları dahil) ya da telefondan gönderdiğin `.srt`/`.vtt` dosyası.
-- **Telefon ve bilgisayar sayfası:** Ev ağında TV'nin kendisi sunar. Link gönder, film seç, kumandayı, dokunmatik alanı ve klavyeyi kullan, IPTV bilgini yaz. Her cihaz TV'deki kodla bir kez eşleşir.
-- **HDMI cihazları:** Konsolun ya da kutun kendi kutusunu alır. Ad verirsen logosu aranır.
-- **Home tuşu:** Samsung ekranı yerine NvzTV'ye döner. İstemezsen kapatılır.
-- **Hava durumu:** Seçtiğin şehir için. Arka plandaki gökyüzü oradaki saate ve havaya göre değişir.
-- **Uyku zamanlayıcısı, kapatma ve yeniden başlatma** koltuktan kalkmadan.
-- **Nevzat:** Saatin yanında oturan ve seçtiğin kutuya bakan bir kedi. Üzerinde durursan ekran koruyucu olur.
-
-| | |
-|---|---|
-| ![Canlı TV](docs/canli-tv.jpg) | ![Ekran koruyucu](docs/nevzat.jpg) |
-
-TV ekran görüntüsü almaya izin vermediği için resimler bilgisayarda, gerçek bir TV'nin uygulama simgeleriyle hazırlandı. Kanallar uydurmadır.
-
-## Telefondan ya da bilgisayardan
-
-TV'deki karekodu okut, ekranda çıkan 6 rakamlı kodu yaz, telefonun ikinci bir kumandaya dönüşsün — telefona hiçbir şey kurmadan. Link gönder, film seç, yazı yaz, dokunmatik alanı ve yön tuşlarını kullan, IPTV listeni ekle; hepsi tarayıcıdan.
-
-| | | | |
-|---|---|---|---|
-| ![Link gönder](docs/telefon-gonder.jpg) | ![Film seç](docs/telefon-izle.jpg) | ![Kumanda ve klavye](docs/telefon-kumanda.jpg) | ![Listeni ekle](docs/telefon-ayarlar.jpg) |
-| **Gönder** — link ya da arama | **İzle** — film seç | **Kumanda**, dokunmatik, klavye | **Ayarlar** — listeni ekle |
-
-Bunlar telefon sayfasının tarayıcıda alınmış gerçek ekran görüntüleridir.
-
-**Bilgisayarda** TV ile aynı ağdayken `http://nevzat.local:8787` adresini aç. Ağın bu adı bulamazsa TV'nin Telefon sayfasında yazan IP adresini kullan; iki adres ayrı ayrı, birer kez eşleştirilir. Karekod gerekmez: "Kodu TV'de göster"e bas, çıkan altı rakamı yaz. Geniş ekranda sayfa TV'ye benzer: filmler, diziler, kanallar ve uygulamaların raflarda durur, tıkladığın TV'de açılır. Aramak için herhangi bir yerde yazmaya başla; link yapıştır ya da altyazı dosyasını sayfaya bırak, TV'ye gitsin. Kumanda ve ayarlar yandan açılır; kumanda açıkken klavye de kumandadır: oklar, Tamam için Enter, Geri için Esc ya da Backspace.
-
-**Eşleştirme** her cihazda bir kez yapılır. Kod 3 dakika geçerlidir, beş yanlış denemeden sonra eşleştirme 10 dakika kilitlenir. TV'nin Telefon sayfası eşleşmiş cihazları gösterir, Ayarlar → Eşleşmiş cihazlar hepsini listeler; sildiğin cihazın erişimi o anda biter.
-
-**1.6 ya da öncesinden güncelliyorsan** bağlı telefonlar kendiliğinden geçer. Listede bir de Eski karekod linki satırı olur: o linki bilen biri hâlâ kodsuz bağlanabilir. Bütün telefonların geçince satırı sil. Herhangi bir cihazı silince de kapanır.
-
-## Hangi TV'lerde çalışır
-
-Şimdiye kadar **tek bir TV'de denendi: 2022 model QLED Q70B, Tizen 6.5**. Paket Tizen 5.0 ve üstünü kabul eder, ama öteki sürümlerde denenmedi. Başka bir modelde denersen, çalışsa da çalışmasa da sonucu [Issues](../../issues) bölümüne yaz.
+**Şimdiye kadar tek bir TV'de denendi: 2022 model QLED Q70B, Tizen 6.5.** Paket Tizen 5.0 ve üstünü kabul eder, ama öteki sürümlerde denenmedi. Başka bir modelde denersen, çalışsa da çalışmasa da sonucu [Issues](../../issues) bölümüne yaz.
 
 ## Kurulum
 
@@ -86,9 +116,11 @@ NvzTV Samsung mağazasında yok; TV'nin geliştirici moduyla kurulur.
 
 ### Yapay zekâ asistanıyla kur
 
-Elle uğraşmak istemiyor musun? Kod asistanına **[docs/ai-setup.tr.md](docs/ai-setup.tr.md)** içindeki hazır promptu ver. Projeyi okur, paketi derler, kurar; listeni, hava durumunu ve HDMI girişlerini seninle birlikte ayarlar — yalnızca kumanda gereken birkaç adımda durup sana bırakır.
+Elle uğraşmak istemiyor musun? Kod asistanına **[docs/ai-setup.tr.md](docs/ai-setup.tr.md)** içindeki hazır promptu ver. Projeyi okur, paketi derler, kurar; listeni, hava durumunu ve HDMI girişlerini seninle birlikte ayarlar, kumanda gereken birkaç adımı sana bırakır.
 
 **Sertifikanı sakla.** Güncelleme aynı sertifikayla imzalanmalı. Kaybolursa önce uygulamayı kaldırman gerekir; IPTV bilgin ve izleme geçmişin silinir.
+
+**1.6 ya da öncesinden güncelliyorsan** bağlı telefonlar kendiliğinden geçer. Listede bir de Eski karekod linki satırı olur: o linki bilen biri hâlâ kodsuz bağlanabilir. Bütün telefonların geçince satırı sil. Herhangi bir cihazı silince de kapanır.
 
 ## Gizlilik
 
@@ -108,7 +140,7 @@ Bilgisayarda sayfa hava durumunu kendisi Open-Meteo'ya sorar, afişleri ve logol
 
 TV `nevzat.local` adını yalnızca ev ağında duyurur, dışarıdaki bir sunucuya sormaz.
 
-Telefon sayfası TV'nin 8787 numaralı kapısından açılır ve yalnızca TV ekranındaki kodla eşleşmiş cihazlardan komut kabul eder. Her cihazın kendi anahtarı vardır; TV anahtarın yalnızca özetini saklar ve cihazı Ayarlar'dan sildiğinde anahtar işe yaramaz olur. Bağlantı şifresizdir (HTTP): güvenmediğin bir ağda kullanma, kapıyı internete açma.
+Web arayüzü TV'nin 8787 numaralı kapısından açılır ve yalnızca TV ekranındaki kodla eşleşmiş cihazlardan komut kabul eder. Her cihazın kendi anahtarı vardır; TV anahtarın yalnızca özetini saklar ve cihazı Ayarlar'dan sildiğinde anahtar işe yaramaz olur. Bağlantı şifresizdir (HTTP): güvenmediğin bir ağda kullanma, kapıyı internete açma.
 
 ## Kendi Tizen TV uygulamanı mı yazıyorsun?
 
@@ -125,7 +157,8 @@ Samsung'un belgeleri birçok şeyi deneme yanılmaya bırakıyor. Şu parçalar 
 | Büyük Xtream ya da M3U listesini ayrı iş parçacığında okumak | [`tv/js/source.js`](tv/js/source.js) |
 | TV'den telefona sayfa sunmak (Node 4) | [`tv/service/index.js`](tv/service/index.js) |
 | Node 4'te, paketsiz, TV'ye ev ağında ad vermek (mDNS) | [`tv/service/mdns.js`](tv/service/mdns.js) |
-| TV'ye kumanda tuşu göndermek, TV'yi kapatmak | [`tv/service/index.js`](tv/service/index.js) içinde `Remote` |
+| Telefon ya da bilgisayardan kumanda tuşları, TV'yi kapatmak | [`tv/service/index.js`](tv/service/index.js) içinde `/api/key` ve `Remote` |
+| On binlerce yapımı, her seçeneğin yanında sayısıyla süzmek | [`tv/js/source.js`](tv/js/source.js) içinde `query` |
 | Tizen Studio olmadan `.wgt` oluşturmak | [`build.js`](build.js) |
 | TV olmadan geliştirmek | [`dev/server.js`](dev/server.js), [`dev/mock-tizen.js`](dev/mock-tizen.js) |
 
@@ -141,14 +174,14 @@ npm test
 ```
 
 - TV ekranı: http://localhost:8787/tv/ (ok tuşları, Enter, Esc). Dil denemek için sonuna `?dil=en` ya da `?dil=tr` ekle.
-- Telefon sayfası: http://localhost:8787/. TV ekranını başka bir sekmede açık tut: eşleştirme kodu orada çıkar
+- Web arayüzü: http://localhost:8787/ (dar pencerede telefon sayfası gelir). TV ekranını başka bir sekmede açık tut: eşleştirme kodu orada çıkar.
 - Deneme listesi: sunucu `http://localhost:8787/fake`, kullanıcı `test`, şifre `gizli&1`
 
 | Klasör | İçinde ne var |
 |---|---|
 | `tv/` | TV uygulaması, olduğu gibi yüklenir |
 | `tv/service/` | TV'de arka planda çalışan servis. Node 4'te çalışmak zorunda |
-| `phone/` | Telefon sayfası |
+| `phone/`, `tv/web/` | Web arayüzü: sayfanın kendisi ve bilgisayardaki görünümü |
 | `lang/` | Diller |
 | `dev/` | Deneme sunucusu, gerçek TV'ye kurma ve ölçme araçları |
 | `test/` | Testler, paket gerekmez |
@@ -166,7 +199,7 @@ Uygulama TV'nin menü dilini izler, dil Ayarlar'dan da seçilir. Sağdan sola ya
 
 ## Benzer projeler
 
-- [AeroTizen](https://github.com/helalaou/AeroTizen): Samsung TV'ler için kendi kurulum aracı ve birçok modele ait uyumluluk tablosu olan bir ana ekran. Yalnızca ana ekran istiyorsan ona bak; NvzTV'de IPTV oynatıcı ve telefon sayfası da var.
+- [AeroTizen](https://github.com/helalaou/AeroTizen): Samsung TV'ler için kendi kurulum aracı ve birçok modele ait uyumluluk tablosu olan bir ana ekran. Yalnızca ana ekran istiyorsan ona bak; NvzTV'de IPTV oynatıcı ve web arayüzü de var.
 - [TizenBrew](https://github.com/reisxd/TizenBrew): TV'de değiştirilmiş siteler ve küçük modüller çalıştırır.
 - [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen): Samsung TV'ler için Jellyfin istemcisi.
 
@@ -195,6 +228,6 @@ Henüz hayır, yalnızca Celsius.
 
 ## Lisans
 
-Kod ve Nevzat çizimleri: [MIT](LICENSE). Pakettekiler: [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) yazı tipi (SIL OFL 1.1) ve [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Yer adları [GeoNames](https://www.geonames.org) kaynaklıdır (CC BY 4.0).
+Kod ve Nevzat çizimleri: [MIT](LICENSE). Pakettekiler: [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) yazı tipi (SIL OFL 1.1) ve [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Yer adları [GeoNames](https://www.geonames.org) kaynaklıdır (CC BY 4.0). Dizi bilgileri [TVmaze](https://www.tvmaze.com)'den gelir (CC BY-SA 4.0); görüntülerdeki afişler sahiplerine aittir.
 
 NvzTV; Samsung, Netflix, YouTube, Apple ya da burada adı geçen başka bir şirketle bağlantılı değildir. Adlar ve logolar sahiplerine aittir, yalnızca ilgili uygulamayı göstermek için kullanılır.

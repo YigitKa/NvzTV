@@ -1,18 +1,86 @@
-# NvzTV: a home screen and IPTV player for Samsung Tizen TVs
+# NvzTV
 
-[Türkçe](README.tr.md)
+**A home screen and IPTV player for Samsung TVs, with a web page that turns your computer into the best remote in the house.**
+
+[Türkçe](README.tr.md) &nbsp; [Web interface](#the-web-interface) &nbsp; [Install](#install) &nbsp; [Privacy](#privacy) &nbsp; [Build your own Tizen app](#building-your-own-tizen-tv-app)
 
 [![Live demo](https://img.shields.io/badge/▶%20demo-live-2ea44f.svg)](https://yigitka.github.io/NvzTV/) ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg) ![Platform: Samsung Tizen](https://img.shields.io/badge/platform-Samsung%20Tizen-1428A0.svg) ![Built with plain JavaScript](https://img.shields.io/badge/built%20with-plain%20JavaScript-f7df1e.svg) ![Runtime deps: none](https://img.shields.io/badge/runtime%20deps-none-brightgreen.svg)
 
-NvzTV is an open-source home screen (launcher) for **Samsung Smart TVs running Tizen**. It puts your installed apps, your own IPTV list (Xtream account or M3U link), the weather and your HDMI devices on one screen made for the remote control. Your phone can act as a keyboard, remote and movie picker by scanning a QR code, with nothing to install on it.
+![From the home screen to a film in a few presses](docs/tour.webp)
 
-It is a plain JavaScript web app with a small background service: no framework, no bundler, no server, no account, no tracking. English and Turkish are included, and a language is one JSON file.
+Your apps, your own IPTV list, the weather and your game console on one screen, made for the arrow keys of a remote. Open the TV's address on a computer and the same library is there with real filters and a mouse. On a phone it is a keyboard, a touchpad and a movie picker.
 
-**[▶ Try the live demo](https://yigitka.github.io/NvzTV/)** — the whole TV screen runs in your browser with sample apps, channels and films. No TV, account or setup needed. (The phone link needs a real TV, so it is inactive there.)
+It is an ordinary app for **Samsung Smart TVs running Tizen**, written in plain JavaScript: no framework, no server, no account, no tracking. English and Turkish are included, and another language is one JSON file.
 
-![Home screen](docs/home.jpg)
+### [▶ Try the live demo](https://yigitka.github.io/NvzTV/)
+
+The whole TV screen runs in your browser with sample apps, channels and films. Use the arrow keys, Enter and Esc. GitHub opens links in the same tab: hold Ctrl (⌘ on a Mac) while you click to keep this page open. The web interface below needs a real TV, so it is not part of the demo.
 
 > **NvzTV contains no channels, movies or playlists and none are provided.** It only plays the list you add. You are responsible for having the right to watch it.
+
+## The web interface
+
+The TV serves a page to your home network. Open **`http://nevzat.local:8787`** on a computer, press "Show the code on the TV", type the six digits once, and you are in. There is nothing to install and no cloud in between.
+
+![Filtering the movie list on a computer and starting a film on the TV](docs/web-filter.webp)
+
+**Ask your list anything.** Genre, year, rating, length, quality, actor or director, a word from the story, when it was added, whether you have watched it: combine them all. Every genre shows how many titles are left, and the bars show where they are. Press a genre once to want it, twice to leave it out. Our test list has 25,000 entries, and a filter answers in about a fifth of a second.
+
+**The remote never leaves.** It stays at the side with whatever is playing on top: skip, pause, subtitles, audio, volume. Click it and your keyboard becomes the remote: arrows, Enter for OK, Esc or Backspace for Back. Click the page and the keyboard is yours again.
+
+**Throw things at it.** Start typing anywhere to search. Paste a link and it opens on the TV. Drop an `.srt` or `.vtt` file on the page and the film has subtitles.
+
+| | |
+|---|---|
+| ![The home page on a computer](docs/web-home.jpg) | ![A series with its episodes](docs/web-series.jpg) |
+| **Home:** your apps, the weather, what you were watching | **Series:** pick an episode, it starts on the TV |
+
+If your network does not find `nevzat.local`, use the IP address on the TV's Phone page; each of the two addresses is paired once. The remote moves around inside NvzTV and changes the volume everywhere; inside other apps it works only if the TV allows it.
+
+### On a phone
+
+Scan the QR code on the TV, enter the code it shows, and the phone is a second remote.
+
+| | | | |
+|---|---|---|---|
+| ![Send a link](docs/phone-send.jpg) | ![Pick a movie](docs/phone-watch.jpg) | ![Remote and keyboard](docs/phone-remote.jpg) | ![Add your list](docs/phone-settings.jpg) |
+| **Send** a link or a search | **Watch:** pick a movie | **Remote,** touchpad, keyboard | **Settings:** add your list |
+
+**Pairing** is done once per device. The code works for 3 minutes, and after five wrong tries pairing is locked for 10 minutes. Settings → Paired devices on the TV lists every device; one you remove loses access at once.
+
+## Always something next
+
+![The next episode counts down while the credits run](docs/next-episode.webp)
+
+**The next episode starts by itself.** Ten seconds before the end a card counts down. Press OK to go now, or stay for the credits. The episode list opens beside the picture while it keeps playing. After seven episodes without touching the remote, NvzTV asks whether you are still there.
+
+**A film ends with a suggestion, not a black screen.** Sequels come first, then titles from your own list that resemble what you just watched.
+
+![Suggestions after a film](docs/suggestions.jpg)
+
+**Everything picks up where you left it.** Films, episodes and whole series resume, new episodes are marked, and subtitles and audio start in the language you prefer. Subtitles stay off for productions from your own country.
+
+## The rest of the screen
+
+| | |
+|---|---|
+| ![Home screen](docs/home.jpg) | ![Live TV](docs/live-tv.jpg) |
+| **Home.** Your apps with their own icons, the last used first. The sky follows the hour and the weather in your city. | **Live TV.** Full-screen picture with the guide on top, a channel panel while watching, logos and favourites. |
+
+- **Apps:** The list and the icons come from your TV, so there is nothing to set up. Tiles show new episodes of the services you have installed.
+- **Search:** Finds movies, series and channels while you type, also by the title in the other language.
+- **Subtitles:** Those inside the video, also the MP4 kind that Samsung's player does not show, or a file you send from the phone or computer.
+- **HDMI devices:** A console or box gets its own tile. Name it and its logo is looked up.
+- **Home button:** Returns to NvzTV instead of Samsung's screen. Can be turned off.
+- **Sleep timer, power and restart** from the couch, on TVs that let an app use their remote-control connection. The 2022 model we test on does not ([details](docs/tizen-notes.md#background-service)).
+
+### Nevzat
+
+![Nevzat, the screensaver](docs/screensaver.webp)
+
+The cat next to the clock. He watches whatever you select, gets bored when you do nothing, and becomes the screensaver when you stay on him. At night he falls asleep.
+
+<sub>The TV does not allow screenshots, so these pictures were made on a computer with the app icons of a real TV and a made-up list. *The High Shelf* is, sadly, not a real film. The other posters are loaded from [TVmaze](https://www.tvmaze.com).</sub>
 
 ## Is it for you?
 
@@ -20,48 +88,10 @@ It is a plain JavaScript web app with a small background service: no framework, 
 |---|---|
 | A cleaner home screen on a Samsung TV, with the last used app first | LG webOS, Android TV, Fire TV or Roku |
 | An IPTV player on Tizen with a guide, series, resume and subtitles | An app from the Samsung store: this one is installed through developer mode |
-| A phone page to type, send links and control the TV | A Plex, Jellyfin or Emby client: use [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen) or their own apps |
+| To choose, type and control from a computer or phone | A Plex, Jellyfin or Emby client: use [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen) or their own apps |
 | A working example to build your own Tizen TV app from | Changes to the TV's system software: NvzTV is an ordinary app |
 
-## Features
-
-- **Apps:** The list and the icons come from your TV, so nothing has to be configured. Choose in Settings which ones appear. Tiles show new episodes of the services you have installed.
-- **Live TV:** Full-screen picture with the guide on top, a channel panel while watching, channel logos, favourites.
-- **Movies and series:** Posters, genres, search in two languages, resume, next episode with a countdown, new-episode marks, subtitles and audio in the language you prefer. Subtitles stay off for productions from your own country.
-- **Subtitles:** Those inside the video (also the MP4 kind that Samsung's player does not show), or an `.srt`/`.vtt` file sent from the phone.
-- **Phone and computer page:** Served by the TV on your home network. Send a link, pick a movie, use the remote, touchpad and keyboard, enter IPTV details. Each device is paired once with a code from the TV.
-- **HDMI devices:** A console or box gets its own tile. Name it and its logo is looked up.
-- **Home button:** Returns to NvzTV instead of Samsung's screen. Can be turned off.
-- **Weather:** For the city you choose. The sky in the background follows the hour and the weather there.
-- **Sleep timer, power and restart** from the couch.
-- **Nevzat:** A cat who sits next to the clock and looks at whatever you select. Stay on him and he becomes the screensaver.
-
-| | |
-|---|---|
-| ![Live TV](docs/live-tv.jpg) | ![Screensaver](docs/screensaver.jpg) |
-
-The pictures were made on a computer with the app icons of a real TV, because the TV does not allow screenshots. The channels are made up.
-
-## From your phone or computer
-
-Scan the QR code on the TV, enter the 6-digit code it shows, and your phone turns into a second remote — with nothing to install on it. Send a link, pick a movie, type, use the touchpad and d-pad, and add your IPTV list, all from the browser.
-
-| | | | |
-|---|---|---|---|
-| ![Send a link](docs/phone-send.jpg) | ![Pick a movie](docs/phone-watch.jpg) | ![Remote and keyboard](docs/phone-remote.jpg) | ![Add your list](docs/phone-settings.jpg) |
-| **Send** a link or search | **Watch** — pick a movie | **Remote**, touchpad, keyboard | **Settings** — add your list |
-
-These are live screenshots of the phone page, taken in a browser.
-
-**On a computer,** open `http://nevzat.local:8787` while it is on the same network as the TV. If your network does not find that name, use the IP address written on the TV's Phone page; each of the two addresses is paired once. No QR code is needed: press "Show the code on the TV" and type the six digits. On a wide screen the page looks like the TV: movies, series, channels and your apps in shelves, and what you click opens on the TV. Type anywhere to search, paste a link or drop a subtitle file on the page to send it. The remote and the settings open at the side; while the remote is open the keyboard works as one: arrows, Enter for OK, Esc or Backspace for Back.
-
-**Pairing** is done once per device. The code works for 3 minutes, and after five wrong tries pairing is locked for 10 minutes. The Phone page on the TV shows the paired devices, and Settings → Paired devices lists them all; a device you remove loses access at once.
-
-**Updating from 1.6 or earlier:** phones that were already connected switch over by themselves. The list then also has a row called Old QR link: anyone who knows that link can still connect without a code. Remove the row when all your phones have switched. It also closes when you remove any device.
-
-## Compatibility
-
-Tested on **one TV so far: a 2022 QLED Q70B with Tizen 6.5**. The package accepts Tizen 5.0 and later, but other versions are untested. If you try another model, please write the result in [Issues](../../issues), whether it works or not.
+**Tested on one TV so far: a 2022 QLED Q70B with Tizen 6.5.** The package accepts Tizen 5.0 and later, but other versions are untested. If you try another model, please write the result in [Issues](../../issues), whether it works or not.
 
 ## Install
 
@@ -86,9 +116,11 @@ NvzTV is not in Samsung's store. It is installed through the TV's developer mode
 
 ### Install with an AI assistant
 
-Would rather not do it by hand? Hand your coding assistant the ready-made prompt in **[docs/ai-setup.md](docs/ai-setup.md)**. It reads the project, builds the package, installs it, and sets up your list, weather and HDMI inputs with you — pausing for the few steps that need the TV remote.
+Would rather not do it by hand? Hand your coding assistant the ready-made prompt in **[docs/ai-setup.md](docs/ai-setup.md)**. It reads the project, builds the package, installs it, and sets up your list, weather and HDMI inputs with you, and pauses for the few steps that need the TV remote.
 
 **Keep your certificate.** An update must be signed with the same one. Without it you have to remove the app first, which deletes your IPTV details and watch history.
+
+**Updating from 1.6 or earlier:** phones that were already connected switch over by themselves. The list then also has a row called Old QR link: anyone who knows that link can still connect without a code. Remove the row when all your phones have switched. It also closes when you remove any device.
 
 ## Privacy
 
@@ -108,7 +140,7 @@ On a computer the page itself asks Open-Meteo for the forecast and loads posters
 
 The TV announces the name `nevzat.local` on your home network only; no server outside is asked.
 
-The phone page runs on port 8787 of the TV. It accepts commands only from devices paired with the code on the TV screen. Each device has its own key; the TV stores only a hash of it, and removing the device in Settings makes the key useless. The connection is plain HTTP: do not use it on a network you do not trust and do not open the port to the internet.
+The web interface runs on port 8787 of the TV. It accepts commands only from devices paired with the code on the TV screen. Each device has its own key; the TV stores only a hash of it, and removing the device in Settings makes the key useless. The connection is plain HTTP: do not use it on a network you do not trust and do not open the port to the internet.
 
 ## Building your own Tizen TV app?
 
@@ -125,7 +157,8 @@ Samsung's documentation leaves a lot to trial and error. These parts work on a r
 | Read a large Xtream or M3U list in a worker | [`tv/js/source.js`](tv/js/source.js) |
 | Serve a page to the phone from the TV, on Node 4 | [`tv/service/index.js`](tv/service/index.js) |
 | Give the TV a name on the home network (mDNS), on Node 4 without packages | [`tv/service/mdns.js`](tv/service/mdns.js) |
-| Send remote keys to the TV and turn it off | `Remote` in [`tv/service/index.js`](tv/service/index.js) |
+| Remote keys from the phone or computer; turning the TV off | `/api/key` and `Remote` in [`tv/service/index.js`](tv/service/index.js) |
+| Filtering tens of thousands of titles, with a count next to every choice | `query` in [`tv/js/source.js`](tv/js/source.js) |
 | Build a `.wgt` without Tizen Studio | [`build.js`](build.js) |
 | Develop without a TV | [`dev/server.js`](dev/server.js), [`dev/mock-tizen.js`](dev/mock-tizen.js) |
 
@@ -141,14 +174,14 @@ npm test
 ```
 
 - TV screen: http://localhost:8787/tv/ (arrow keys, Enter, Esc). Add `?dil=en` or `?dil=tr` to try a language.
-- Phone page: http://localhost:8787/. Keep the TV screen open in another tab: it shows the pairing code
+- Web interface: http://localhost:8787/ (on a narrow window you get the phone page). Keep the TV screen open in another tab: it shows the pairing code.
 - Test list: server `http://localhost:8787/fake`, user `test`, password `gizli&1`
 
 | Folder | Contents |
 |---|---|
 | `tv/` | The TV app, loaded as it is |
 | `tv/service/` | Background service on the TV. Must run on Node 4 |
-| `phone/` | The phone page |
+| `phone/`, `tv/web/` | The web interface: the page itself, and its look on a computer |
 | `lang/` | Languages |
 | `dev/` | Test server, tools to install on and measure a real TV |
 | `test/` | Tests, no packages needed |
@@ -166,7 +199,7 @@ The app follows the TV's menu language. It can also be chosen in Settings. Right
 
 ## Similar projects
 
-- [AeroTizen](https://github.com/helalaou/AeroTizen): a home screen for Samsung TVs with its own installer and a compatibility table for many models. Choose it if you only want a launcher; NvzTV also has the IPTV player and the phone page.
+- [AeroTizen](https://github.com/helalaou/AeroTizen): a home screen for Samsung TVs with its own installer and a compatibility table for many models. Choose it if you only want a launcher; NvzTV also has the IPTV player and the web interface.
 - [TizenBrew](https://github.com/reisxd/TizenBrew): runs modified websites and small modules on the TV.
 - [jellyfin-tizen](https://github.com/jellyfin/jellyfin-tizen): the Jellyfin client for Samsung TVs.
 
@@ -195,6 +228,6 @@ Not yet, only in Celsius.
 
 ## License
 
-Code and the drawings of Nevzat: [MIT](LICENSE). Included: the [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) font (SIL OFL 1.1) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Place names come from [GeoNames](https://www.geonames.org) (CC BY 4.0).
+Code and the drawings of Nevzat: [MIT](LICENSE). Included: the [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) font (SIL OFL 1.1) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Place names come from [GeoNames](https://www.geonames.org) (CC BY 4.0). Series data comes from [TVmaze](https://www.tvmaze.com) (CC BY-SA 4.0); the posters in the pictures belong to their owners.
 
 NvzTV is not connected with Samsung, Netflix, YouTube, Apple or any other company named here. Names and logos belong to their owners and only identify the app they stand for.

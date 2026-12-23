@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), os = require('os'), path = require('path'), fs = require('fs'), http = require('http');
 const { startDev } = require('../dev/server.js');
-const { classify, makePlaylist, frame, readFrames, HomeKey } = require('../tv/service/index.js');
+const { classify, makePlaylist, frame, readFrames, HomeKey, Remote } = require('../tv/service/index.js');
 
 /* TV ekranının servise bildirdiği uygulama listesi (/ui/apps) */
 const APPS = [{ id: 'org.tizen.netflix-app', name: 'Netflix' }, { id: 'Ab12Cd34Ef.DisneyPlus', name: 'Disney+' }, { id: '9Ur5IzDKqV.TizenYouTube', name: 'YouTube' }, { id: 'com.samsung.tv.video', name: 'Apple TV' }];
@@ -227,6 +227,23 @@ test('TV kumanda mesajları çerçevelenir ve çözülür', () => {
   }
 });
 
+test('kumanda izni: TV hiç sormadan reddederse bu söylenir, kişi hayır derse yeniden denemesi istenir', () => {
+  const data = { remoteToken: 'eski' }, r = new Remote('127.0.0.1', { data, save() {} }); r.sock = { end() {}, destroy() {} };
+  const says = (event, ago, more) => { r.opened = Date.now() - ago; r.onMessage(JSON.stringify(Object.assign({ event }, more))); };
+  says('ms.channel.unauthorized', 50); assert.equal(r.denied, true); assert.equal(r.mute, false); assert.equal(data.remoteToken, null); // eskimiş anahtar: bir sonraki deneme sordurur
+  says('ms.channel.timeOut', 50); assert.equal(r.mute, true); says('ms.channel.unauthorized', 5000); assert.equal(r.mute, false);
+  says('ms.channel.connect', 5000, { data: { token: 7 } }); assert.equal(r.ready, true); assert.equal(data.remoteToken, '7');
+});
+test('kumanda: NvzTV ekrandayken tuşlar ve dokunmatik alan izinsiz ekrana gider; başka uygulama açıkken Ana sayfa NvzTV’yi getirir', async t => {
+  const d = await dev(t), u = await ui(d), sent = [], keys = () => u.events.filter(e => e[0] === 'key').map(e => e[1].code), see = v => d.post('/ui/state', { visible: v });
+  d.service.remote = { ready: false, mute: true, send(m, f) { sent.push(m.map(x => x.params.DataOfCmd || x.params.Cmd).join()); f('denied'); }, close() {} }; await see(true);
+  for (const key of ['up', 'ok', 'back']) assert.equal((await d.post('/api/key', { key })).ok, true); await soon(); assert.deepEqual(keys(), [38, 13, 10009]);
+  await d.post('/api/mouse', { x: 70, y: 4 }); await d.post('/api/mouse', { x: 70, y: -4 }); await d.post('/api/mouse', { x: 0, y: 260 }); await d.post('/api/mouse', { click: true }); await soon(); assert.deepEqual(keys().slice(3), [39, 40, 40, 13]);
+  await d.post('/api/key', { key: 'home' }); await d.post('/api/key', { key: 'volup' }); await soon(); assert.ok(u.last('home')); assert.deepEqual(u.last('volume'), { key: 'volup' }); assert.deepEqual(sent, []);
+  await see(false); d.tv.calls.length = 0; assert.equal((await d.post('/api/key', { key: 'home' })).ok, true); assert.ok(d.tv.calls.some(c => c.path.includes('SprAppTV01.NvzTV')));
+  const r = await d.post('/api/key', { key: 'left' }); assert.equal(r.ok, false); assert.match(r.message, /^Another app is open/); assert.deepEqual(sent, ['KEY_LEFT']); assert.equal((await d.post('/api/key', { key: 'mute' })).ok, true);
+  assert.equal((await d.post('/api/key', { key: 'power' })).ok, false); assert.equal((await fetch(d.base + '/api/key', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"key":"up"}' }).then(x => x.json())).code, 'key'); u.close();
+});
 test('uygulama listesini yalnızca TV ekranı bildirir; bozuk kayıtlar atılır, link yüklü uygulamada açılır', async t => {
   const d = await dev(t); assert.equal(d.service.store.data.apps, undefined, 'kodda hazır liste yok');
   assert.equal((await fetch(d.base + '/ui/apps', { method: 'POST', headers: { origin: 'https://kotu.site' }, body: JSON.stringify({ apps: APPS }) })).status, 403); assert.equal(d.service.store.data.apps, undefined);
@@ -364,6 +381,11 @@ test('telefonun liste soruları TV ekranına gider, yanıtı telefona döner; an
   await fetch(d.base + '/ui/answer', { method: 'POST', body: JSON.stringify({ id: q.id, out: { ok: true, items: [{ name: 'Film' }], total: 1 } }) }); const r = await p; assert.equal(r.ok, true); assert.equal(r.items[0].name, 'Film');
   assert.equal((await fetch(d.base + '/api/tv', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"op":"start"}' }).then(x => x.json())).code, 'key');
   d.service.askWait = 80; assert.match((await d.post('/api/tv', { op: 'start' })).message, /No answer from the TV/); u.close();
+});
+test('bilgisayardaki süzgeç: yalnızca bilinen alanlar, sınırlı boyda TV’ye geçer', async t => {
+  const d = await dev(t), u = await ui(d); await d.post('/ui/state', { visible: true });
+  const p = d.post('/api/tv', { op: 'query', kind: 'vod', f: { text: 'a'.repeat(300), yes: ['Drama', { x: 1 }], no: 'Komedi', year: [1990, null], rating: [null, null], length: ['90', 'x'], days: '30', seen: 'hepsi', url: 'http://x' } }); await soon(); const q = u.last('ask');
+  assert.deepEqual(q.f, { text: 'a'.repeat(80), yes: ['Drama', '[object Object]'], year: [1990, null], length: [90, null], days: 30 }); await d.post('/ui/answer', { id: q.id, out: { ok: true, items: [] } }); assert.equal((await p).ok, true); u.close();
 });
 test('telefondan oynatma: başka uygulama açıkken NvzTV öne gelir, soru görününce iletilir', async t => {
   const d = await dev(t), u = await ui(d); d.tv.calls.length = 0; const p = d.post('/api/tv', { op: 'play', kind: 'vod', it: 'x:vod:5' }); await soon();

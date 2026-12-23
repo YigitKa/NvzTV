@@ -46,6 +46,8 @@
       on('sleep', d => S.app.asleep(d.at));
       on('sleep-soon', () => S.toast(S.t('The TV turns off within a minute. To cancel, open Power in the top menu.'), 15000));
       on('text', d => S.app.text(d.text));
+      on('key', d => S.press(d.code)); // telefon ya da bilgisayardaki kumanda
+      on('volume', d => S.volume(d.key));
       on('ask', d => S.desk.answer(d)); // telefondaki film ve dizi listesi
       on('cmd', d => {
         const P = S.player; if (!P.active) return; if (d.cmd === 'close') return P.close();
@@ -243,6 +245,12 @@
     requestAnimationFrame(step);
   }
 
+  /* Kumanda tuşuna basılmış gibi */
+  S.press = code => { const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'keyCode', { value: code }); (document.activeElement || document.body).dispatchEvent(e); };
+  S.volume = key => {
+    const v = tz && tz.tvaudiocontrol; if (!v) return;
+    try { if (key === 'mute') v.setMute(!v.isMute()); else { if (v.isMute()) v.setMute(false); if (key === 'volup') v.setVolumeUp(); else v.setVolumeDown(); } S.toast(v.isMute() ? S.t('The sound is off.') : S.t('Volume: {n}', { n: v.getVolume() }), 1500); } catch (e) { S.toast(S.t('The TV did not let the volume change.')); }
+  };
   document.addEventListener('keydown', e => {
     const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
     if (typing && e.keyCode === 8) return;

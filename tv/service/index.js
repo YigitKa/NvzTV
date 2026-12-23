@@ -30,6 +30,10 @@ var KEYS = {
   chup: 'KEY_CHUP', chdown: 'KEY_CHDOWN', play: 'KEY_PLAY', pause: 'KEY_PAUSE', power: 'KEY_POWER'
 };
 
+/* NvzTV ekrandayken tuşlar kumanda bağlantısına gitmez, doğrudan ekrana iletilir: izin gerekmez. Sayılar TV kumandasının kodları (js/nav.js S.KEY). */
+var OWN = { up: 38, down: 40, left: 37, right: 39, ok: 13, back: 10009, play: 415, pause: 19, chup: 427, chdown: 428 };
+var SWIPE = 120; // dokunmatik alanda bir adım sayılan yol
+
 /* Geniş ekranda sayfa, TV arayüzünün kendi dosyalarını kullanır. Yalnızca bu listedekiler verilir; içlerinde kişisel bir şey yok, anahtar istenmez. */
 var WEB = { 'genis.js': 'web/genis.js', 'genis.css': 'web/genis.css', 'latin.woff2': 'fonts/bricolage-grotesque-latin-wght-normal.woff2', 'latin-ext.woff2': 'fonts/bricolage-grotesque-latin-ext-wght-normal.woff2' };
 ['lang', 'util', 'icons', 'weather', 'sky', 'nevzat', 'splash', 'cat'].forEach(function (n) { WEB[n + '.js'] = 'js/' + n + '.js'; });
@@ -232,6 +236,7 @@ function Remote(host, store) {
   this.sock = null;
   this.ready = false;
   this.denied = false;
+  this.mute = false; // TV hiç sormadan reddediyor
   this.queue = [];
   this.idle = null;
 }
@@ -258,7 +263,7 @@ Remote.prototype.connect = function () {
       var end = head.indexOf('\r\n\r\n');
       if (end < 0) return;
       if (!/^HTTP\/1\.1 101/.test(head)) { sock.destroy(); return; }
-      open = true;
+      open = true; self.opened = Date.now();
       chunk = buf(head.slice(end + 4), 'binary');
     }
     pending = Buffer.concat([pending, chunk]);
@@ -278,14 +283,17 @@ Remote.prototype.onMessage = function (text) {
   try { m = JSON.parse(text); } catch (e) { return; }
   if (m.event === 'ms.channel.connect') {
     if (m.data && m.data.token) { this.store.data.remoteToken = String(m.data.token); this.store.save(); }
-    this.ready = true;
+    this.ready = true; this.mute = false;
     var q = this.queue;
     this.queue = [];
     for (var i = 0; i < q.length; i++) this.write(q[i]);
   } else if (m.event === 'ms.channel.unauthorized' || m.event === 'ms.channel.timeOut') {
+    // Sormadan, hemen gelen ret kişinin yanıtı değildir: 2022 model TV kendi içinden gelen kumandayı hiç kabul etmiyor
+    // (0,1 sn'de timeOut; başka adla, TV'nin ev ağı adresiyle ve izinli bir anahtarla da denendi).
+    this.mute = !this.store.data.remoteToken && Date.now() - (this.opened || 0) < 1200;
+    this.store.data.remoteToken = null;
     this.denied = true;
     this.queue = [];
-    this.store.data.remoteToken = null;
     this.store.save();
     if (this.sock) this.sock.end();
   }
@@ -632,6 +640,7 @@ Service.prototype.route = function (p, method, query, data, body, res) {
     out.message = message;
     self.json(res, 200, out);
   }
+  var here = this.clients.length > 0 && this.ui.visible;
   function remoteReply(state) { reply(state === 'ok', state === 'ok' ? '' : self.why(state), state === 'ok' ? {} : { code: state }); }
 
   if (p === '/send') return this.open(String(query.u || data.u || data.url || data.text || ''), reply);
@@ -678,7 +687,16 @@ Service.prototype.route = function (p, method, query, data, body, res) {
   if (p === '/api/key') {
     var key = Object.prototype.hasOwnProperty.call(KEYS, data.key) ? KEYS[data.key] : null;
     if (!key) return reply(false, self.t('Unknown key.'));
-    return this.remote.send([remoteKey(key)], remoteReply);
+    if (data.key === 'home') { // Ana sayfa her yerden NvzTV'dir
+      if (here) { this.emit('home', {}); return reply(true, ''); }
+      return this.launch(APP_ID, function (ok) { reply(!!ok, ok ? '' : self.t('NvzTV could not be opened. Open it on the TV yourself.')); });
+    }
+    if (here && OWN[data.key]) { this.emit('key', { code: OWN[data.key] }); return reply(true, ''); }
+    if (this.clients.length && /^(volup|voldown|mute)$/.test(data.key)) { this.emit('volume', { key: data.key }); return reply(true, ''); }
+    return this.remote.send([remoteKey(key)], function (state) {
+      if (state === 'denied' && self.remote.mute && OWN[data.key]) return reply(false, self.t('Another app is open on the TV, and this TV lets only its own remote control it. The Home key here brings NvzTV back.'), { code: state });
+      remoteReply(state);
+    });
   }
   if (p === '/api/text') {
     var text = String(data.text || '').slice(0, 2000);
@@ -688,12 +706,27 @@ Service.prototype.route = function (p, method, query, data, body, res) {
     return this.remote.send(msgs, remoteReply);
   }
   if (p === '/api/mouse') {
+    if (here) { this.swipe(data); return reply(true, ''); }
     var msg = data.click
       ? { method: 'ms.remote.control', params: { Cmd: 'LeftClick', TypeOfRemote: 'ProcessMouseDevice' } }
       : { method: 'ms.remote.control', params: { Cmd: 'Move', Position: { x: clamp(data.x), y: clamp(data.y), Time: '0' }, TypeOfRemote: 'ProcessMouseDevice' } };
     return this.remote.send([msg], remoteReply);
   }
   this.json(res, 404, { ok: false, message: this.t('There is no such command.') });
+};
+
+/* Dokunmatik alan NvzTV'de seçimi gezdirir: biriken yol bir adımı bulunca ok tuşu, dokunuş Tamam olur. */
+Service.prototype.swipe = function (data) {
+  var s = this.pad, now = Date.now(), i;
+  if (data.click) { this.pad = null; return this.emit('key', { code: OWN.ok }); }
+  if (!s || now - s.at > 500) s = this.pad = { x: 0, y: 0 };
+  s.at = now; s.x += clamp(data.x); s.y += clamp(data.y);
+  for (i = 0; i < 4; i++) {
+    var side = Math.abs(s.x) >= Math.abs(s.y), way = side ? s.x : s.y;
+    if (Math.abs(way) < SWIPE) return;
+    this.emit('key', { code: side ? (way > 0 ? OWN.right : OWN.left) : (way > 0 ? OWN.down : OWN.up) });
+    if (side) { s.x -= way > 0 ? SWIPE : -SWIPE; s.y = 0; } else { s.y -= way > 0 ? SWIPE : -SWIPE; s.x = 0; }
+  }
 };
 
 /* Ekranda bilinen bir uygulama var mı? Biri bile görünürse hemen 'app', TV kapanıyorsa 'off', hiçbiri yoksa 'none'. */
@@ -810,7 +843,7 @@ Service.prototype.comeHome = function () {
 /* ---------- Güç ve uyku ----------
  * Samsung kapatma işlevini uygulamalara vermiyor; TV'nin kumanda bağlantısından güç tuşu gönderilir. İlk kullanımda TV izin sorar. */
 Service.prototype.why = function (state) {
-  return this.t(state === 'ask' ? 'Choose “Allow” in the question on the TV screen.' : state === 'denied' ? 'The TV refused. Allow NvzTV on the TV in Settings > General > External Device Manager > Device Connection Manager.' : 'The TV’s remote control link cannot be reached.');
+  return this.t(state === 'ask' ? 'Choose “Allow” in the question on the TV screen.' : state === 'denied' ? this.remote.mute ? 'This TV does not accept remote keys from an app. Use the TV’s own remote for this.' : 'Permission was not given on the TV. Try again and choose “Allow” in the question on the TV screen.' : 'The TV’s remote control link cannot be reached.');
 };
 Service.prototype.told = function (state, reply, message) { reply(state === 'ok' || state === 'ask', state === 'ok' ? message : this.why(state)); };
 Service.prototype.power = function (what, reply) {
@@ -863,6 +896,16 @@ Service.prototype.toUi = function (event, data, done) {
   this.launch(APP_ID, done);
 };
 /* Telefonun film ve dizi soruları: liste TV ekranındaki uygulamada durur, servis soruyu ona iletir, yanıtını telefona verir. */
+/* Bilgisayar sayfasının süzgeci: yalnızca bilinen alanlar, sınırlı boyda geçer. */
+function sieve(f) {
+  var out = {}, num = function (v) { return v === null || v === undefined || v === '' || !isFinite(Number(v)) ? null : Number(v); };
+  if (f.text) out.text = String(f.text).slice(0, 80);
+  ['yes', 'no', 'qs', 'who'].forEach(function (n) { if (Array.isArray(f[n]) && f[n].length) out[n] = f[n].slice(0, 30).map(function (x) { return String(x).slice(0, 80); }); });
+  ['year', 'rating', 'length'].forEach(function (n) { var r = Array.isArray(f[n]) ? [num(f[n][0]), num(f[n][1])] : null; if (r && (r[0] !== null || r[1] !== null)) out[n] = r; });
+  if (Number(f.days) > 0) out.days = Number(f.days);
+  if (/^(new|half|done)$/.test(f.seen)) out.seen = f.seen;
+  return out;
+}
 Service.prototype.ask = function (data, reply) {
   var self = this;
   if (!this.clients.length) return reply(false, self.t('NvzTV is not open on the TV.'), { code: 'closed' });
@@ -871,6 +914,7 @@ Service.prototype.ask = function (data, reply) {
   ['kind', 'it', 'ep', 'cat', 'q', 'sort'].forEach(function (n) { if (data[n] !== undefined) q[n] = String(data[n]).slice(0, 200); });
   ['from', 'n'].forEach(function (n) { if (data[n] !== undefined) q[n] = Number(data[n]) || 0; });
   if (data.first) q.first = true;
+  if (data.f && typeof data.f === 'object') q.f = sieve(data.f);
   function end(out) {
     var a = self.asks[id]; if (!a) return;
     clearTimeout(a.timer); delete self.asks[id];

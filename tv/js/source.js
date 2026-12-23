@@ -50,11 +50,15 @@
       const a = core(String(id).replace(/\.\w{2,3}$/, '')), b = core(name); if (!a || !b || /^\d{4,}$/.test(a) || a.includes(b) || b.includes(a)) return !!a;
       for (let i = 0; i + 3 <= a.length; i++) if (b.includes(a.slice(i, i + 3))) return true; return false;
     };
-    /* Film/dizi adından yılı ve varsa kaliteyi (4K/HD…) ayır: aynı filmin iki kaynağını kalitesiyle ayırt edebilelim. */
+    /* Film/dizi adından yılı ve varsa kaliteyi ("4K", "(4K)", "1080p") ayır: aynı filmin iki kaynağı kalitesiyle ayırt edilir.
+       RAW ve 50 FPS kanal sözcüğüdür, filmde adın parçası olabilir. Çözünürlük, sıkıştırma türünden (HEVC) önce gelir. */
+    const grade = /(^|[\s([|-])(8K|4K|2160p|UHD|FHD|1080p|HD|720p|SD|HEVC|H\.?265)(?=$|[\s)\]|-])/gi, same = { UHD: '4K', '2160P': '4K', FHD: 'Full HD', '1080P': 'Full HD', '720P': 'HD', 'H.265': 'HEVC', H265: 'HEVC' };
+    const year4 = s => s.match(/^(.*\S)\s*[([](\d{4})[)\]]\s*$/);
     const film = (name, year) => {
-      let q = ''; const s = String(name).replace(mark, (x, t) => { q = q || t.toUpperCase().replace('UHD', '4K').replace('FHD', 'Full HD'); return ' '; });
-      const m = s.match(/^(.*\S)\s*[([](\d{4})[)\]]\s*$/), nm = (m ? m[1] : s).replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim();
-      return { name: nm || String(name || '?'), year: (String(year || '').match(/\d{4}/) || [])[0] || (m ? m[2] : undefined), q: q };
+      const raw = String(name || '?'), tags = [], s = raw.replace(grade, (x, a, t) => { t = t.toUpperCase(); tags.push(same[t] || t); return a + ' '; }).replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+/g, ' ').trim();
+      let m = year4(s), n = m ? m[1] : s; if (tags.length) n = n.replace(/^[\s|:·-]+|[\s|:·-]+$/g, '');
+      const ok = !tags.length || /[^\s()[\]|:·-]/.test(n.replace(/[([]\d{4}[)\]]/g, '')); if (!ok) { m = year4(raw); n = m ? m[1] : raw; } // ad yalnızca kalite sözcüğünden oluşuyorsa dokunma
+      return { name: n, year: (String(year || '').match(/\d{4}/) || [])[0] || (m ? m[2] : undefined), q: ok ? tags.find(t => t !== 'HEVC') || tags[0] || '' : '' };
     };
     const make = {
       live: s => (divider.test(s.name || '') ? null : Object.assign({ id: 'x:live:' + s.stream_id, sid: s.stream_id, num: s.num, logo: s.stream_icon, epg: own(s.epg_channel_id || '', channel(s.name).name) }, channel(s.name))),
@@ -65,11 +69,11 @@
     function put(kind, items, cats) {
       const shut = new Set(cats.filter(c => adult.test(fold(c.name))).map(c => c.id)), by = {};
       items.forEach((i, n) => { i.at = n; i.shut = i.cats.some(c => shut.has(c)); i.cats.forEach(c => (by[c] = by[c] || []).push(i)); });
-      K[kind] = { items, by, sorted: {} }; const say = {}; Object.keys(by).forEach(c => { say[c] = kind === 'live' ? by[c].length : new Set(by[c].map(i => fold(i.name) + '|' + (i.year || ''))).size; }); return { n: items.length, say };
+      K[kind] = { items, by, sorted: {} }; const say = {}; Object.keys(by).forEach(c => { say[c] = kind === 'live' ? by[c].length : new Set(by[c].map(i => fold(i.name) + '|' + (i.year || '') + '|' + (i.q || ''))).size; }); return { n: items.length, say };
     }
     const ORDER = { panel: (a, b) => a.at - b.at, fresh: (a, b) => (b.added || 0) - (a.added || 0) || a.at - b.at, best: (a, b) => (b.rating || 0) - (a.rating || 0) || (b.added || 0) - (a.added || 0), year: (a, b) => (b.year || 0) - (a.year || 0) || (b.added || 0) - (a.added || 0), name: (a, b) => (a.key = a.key || fold(a.name)).localeCompare(b.key = b.key || fold(b.name)) };
     /* Aynı filmin iki kopyası (farklı dosya) yan yana gösterilmez. */
-    const single = l => { const had = new Set(); return l.filter(i => { const k = (i.key || (i.key = fold(i.name))) + '|' + (i.year || ''); return had.has(k) ? false : had.add(k); }); };
+    const single = l => { const had = new Set(); return l.filter(i => { const k = (i.key || (i.key = fold(i.name))) + '|' + (i.year || '') + '|' + (i.q || ''); return had.has(k) ? false : had.add(k); }); };
     const split = g => Array.from(new Set(String(g || '').split(', ').filter(Boolean).map(genre))), tags = i => i.tags || (i.tags = split(i.genre)); // "Dram", "Drama" ve "Drama & Suspense" aynı tür
     const out = l => l.map(i => { const o = Object.assign({}, i); delete o.at; delete o.key; delete o.shut; delete o.tags; return o; });
     return function (m) {
@@ -99,9 +103,10 @@
       if (m.op === 'find') { const ws = [m.q].concat(m.also || []).map(q => fold(q).split(/[\s:.,-]+/).filter(Boolean)).filter(w => w.length), w = ws[0] || ['']; return out(open.filter(i => { const n = i.key || (i.key = fold(i.name)); return ws.some(w => w.every(x => n.includes(x))); }).sort((a, b) => b.key.startsWith(w[0]) - a.key.startsWith(w[0]) || (b.added || 0) - (a.added || 0) || a.at - b.at).reduce((l, i) => { const tag = m.kind === 'live' ? i.key + '|' + (i.cats && i.cats[0]) : i.key + '|' + i.year + '|' + (i.q || ''); if (!l.had.has(tag)) { l.had.add(tag); l.push(i); } return l; }, Object.assign([], { had: new Set() })).slice(0, m.n)); }
       /* Süzgeç ekranındaki kaliteler: yalnızca listede gerçekten bulunanlar, çoktan aza. */
       if (m.op === 'quals') { const s = {}; open.forEach(i => { if (i.q) s[i.q] = (s[i.q] || 0) + 1; }); return Object.keys(s).sort((a, b) => s[b] - s[a]); }
-      /* Süzgeç: kategori + en az puan + kalite + (varsa) metin. Aynı film/dizinin aynı kalitedeki kopyası tek görünür. */
+      /* Süzgeç: kategori + en az puan + kalite + (varsa) metin. Aynı film/dizinin aynı kalitedeki kopyası tek görünür.
+         cats boş dizi ise seçilen kategori bu türde yoktur: hiçbir şey gelmez. */
       if (m.op === 'sift') {
-        const cats = m.cats && m.cats.length ? new Set(m.cats) : null;
+        const cats = m.cats ? new Set(m.cats) : null;
         const wss = [m.text].concat(m.also || []).filter(Boolean).map(t => fold(t).split(/[\s:.,-]+/).filter(Boolean)).filter(a => a.length), w0 = (wss[0] || [''])[0];
         const l = open.filter(i => {
           if (cats && !i.cats.some(c => cats.has(c))) return false;
@@ -142,7 +147,7 @@
     async one(kind, id) { await this.ready(kind); const i = await this.ask({ op: 'one', kind, id }); return i ? this.fit(i) : null; }
     async find(kind, q, n, also) { await this.ready(kind); return (await this.ask({ op: 'find', kind, q, also: kind === 'live' ? [] : also || [], n: n || 60 })).map(i => this.fit(i)); }
     /* Süzgeç ekranı: kategori/puan/kalite/metin ile süz; sonuçlar logo ve adresle giydirilir. */
-    async sift(kind, o) { await this.ready(kind); const r = await this.ask({ op: 'sift', kind, cats: o.cats, min: o.min, q: o.q, text: o.text, sort: o.sort, n: o.n }); r.items = r.items.map(i => this.fit(i)); return r; }
+    async sift(kind, o) { await this.ready(kind); const r = await this.ask({ op: 'sift', kind, cats: o.cats, min: o.min, q: o.q, text: o.text, also: kind === 'live' ? [] : o.also || [], sort: o.sort, n: o.n }); r.items = r.items.map(i => this.fit(i)); return r; }
     async quals(kind) { await this.ready(kind); return this.ask({ op: 'quals', kind }); }
     /* Yerli yapım mı? Ülkeyi önce sağlayıcının film bilgisi söyler, dizide TVmaze'e sorulur; ikisi de bilmiyorsa klasörün adına bakılır. Anlaşılmazsa undefined. */
     async local(it) {
@@ -390,7 +395,7 @@
     stale(kind) { return this.full.stale(kind); }
     end() { this.full.end(); this.flat.end(); }
   }
-  ['cats', 'kinds', 'page', 'items', 'newest', 'find', 'one', 'renew', 'like', 'local', 'ready', 'details', 'episodes', 'now', 'adopt'].forEach(f => { Auto.prototype[f] = function (...a) { return this.pick().then(s => s[f](...a)); }; });
+  ['cats', 'kinds', 'page', 'items', 'newest', 'find', 'sift', 'quals', 'one', 'renew', 'like', 'local', 'ready', 'details', 'episodes', 'now', 'adopt'].forEach(f => { Auto.prototype[f] = function (...a) { return this.pick().then(s => s[f](...a)); }; });
 
   /* Adresten yayın geliyor mu? Boş ya da web sayfası dönüyorsa kanal susmuştur. */
   /* Kanal önce parçalı (m3u8) açılır. Tek parça .ts yayını sunucudan gerçek zamandan yavaş geliyor ve birkaç saniyede bir donuyor;

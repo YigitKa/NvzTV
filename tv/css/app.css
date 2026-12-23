@@ -185,8 +185,8 @@ main .page { will-change: opacity; transition: opacity .22s; } main .page.off { 
 .tag { position: absolute; left: 1.4rem; top: 1.4rem; font-style: normal; font-size: 2rem; line-height: 1; font-weight: 700; padding: .7rem 1.1rem; border-radius: 1rem; background: var(--gold); color: var(--deep); text-shadow: none; }
 /* Kalite rozeti (4K, HD…): afişin sağ üstünde, aynı filmin iki kaynağını ayırt etmek için. */
 .ql { position: absolute; right: 1.2rem; top: 1.2rem; font-style: normal; font-size: 1.9rem; line-height: 1; font-weight: 700; letter-spacing: .03em; padding: .6rem 1rem; border-radius: .9rem; background: rgba(0, 0, 0, .66); box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .34); color: #fff; text-shadow: none; }
-/* Fragmanı olan içerik: sol üstte "▶ Fragman" işareti. */
-.clip { position: absolute; left: 1.2rem; top: 1.2rem; display: inline-flex; align-items: center; gap: .5rem; font-style: normal; font-size: 1.7rem; line-height: 1; font-weight: 700; padding: .5rem .9rem; border-radius: .9rem; background: rgba(0, 0, 0, .66); box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .34); color: #fff; text-shadow: none; }
+/* Fragmanı olan içerik: sol altta "▶ Fragman". Üstte dursa dar afişte kalite rozetinin altına giriyor. */
+.clip { position: absolute; left: 1.2rem; bottom: 2.4rem; display: inline-flex; align-items: center; gap: .5rem; font-style: normal; font-size: 1.7rem; line-height: 1; font-weight: 700; padding: .5rem .9rem; border-radius: .9rem; background: rgba(0, 0, 0, .66); box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .34); color: #fff; text-shadow: none; }
 .clip .ic { width: 1.8rem; height: 1.8rem; color: var(--gold); }
 
 /* Canlı TV: yayın tam ekran arkada, rehber solda üstünde. Karartı düz bir geçiş; video üstünde bulanıklık çalışmıyor. */
@@ -254,20 +254,22 @@ main .page { will-change: opacity; transition: opacity .22s; } main .page.off { 
 /* Süzgeç şeridi: tür, kategori, puan, kalite. */
 .search .fbar { position: absolute; left: 9rem; right: 9rem; top: 29rem; height: 7.4rem; display: flex; align-items: center; gap: 1.6rem; }
 .fchip { height: 7.2rem; padding: 0 2.6rem; display: flex; align-items: center; gap: 1.3rem; border-radius: 3.6rem; background: rgba(255, 255, 255, .13); font-size: 2.7rem; }
-.fchip .lbl { color: var(--soft); } .fchip .val { font-weight: 650; }
+.fchip .lbl { color: var(--soft); } .fchip .val { font-weight: 650; max-width: 30rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fchip .car { width: 0; height: 0; border-left: .9rem solid transparent; border-right: .9rem solid transparent; border-top: 1.1rem solid rgba(255, 255, 255, .8); margin-left: .3rem; }
 .fchip.set { background: rgba(255, 255, 255, .34); }
 .fchip:focus { background: #fff; color: var(--deep); } .fchip:focus .lbl { color: rgba(16, 32, 74, .7); } .fchip:focus .car { border-top-color: var(--deep); }
 .fclear { margin-left: auto; height: 7.2rem; padding: 0 2.4rem; display: flex; align-items: center; gap: 1rem; border-radius: 3.6rem; background: rgba(255, 255, 255, .1); color: var(--soft); font-size: 2.6rem; }
 .fclear:focus { background: #fff; color: var(--deep); } .fclear .x { font-size: 2.6rem; }
 .search .note { position: absolute; left: 9rem; right: 9rem; top: 36.6rem; } .search .note.where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
-.search .drop { position: absolute; top: 37rem; width: 37rem; padding: 1.4rem; z-index: 6; }
+/* Sekiz buçuk seçenek: yarım kalan satır, aşağıda daha olduğunu gösterir. */
+.search .drop { position: absolute; top: 37rem; width: 40rem; max-height: 60.9rem; overflow: hidden; padding: 1.4rem; z-index: 6; border-radius: 3.2rem; background: #161e4a; box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .24), 0 2rem 5rem rgba(4, 8, 36, .5); } /* opak: hafif modda bulanıklık yok, afişler yazıya karışıyordu */
+.search .drop .opt > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search .drop .opt { height: 7rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 0 2.4rem; border-radius: 2rem; font-size: 2.9rem; color: var(--soft); }
 .search .drop .opt.on { color: #fff; } .search .drop .opt.dim { color: rgba(255, 255, 255, .6); } .search .drop .opt:focus { background: #fff; color: var(--deep); }
 .search .drop .opt .ic { width: 2.6rem; height: 2.6rem; flex: none; }
 .search .vlist { position: absolute; left: 7.6rem; right: 7.6rem; top: 39.8rem; bottom: 0; } .search .vlist .track { top: 1rem; }
 .search .vlist .poster { margin: 0 1.3rem; --h: 26rem; } .search .vlist .cap { margin-top: 1.1rem; font-size: 2.3rem; } .search .vlist .poster .face b { font-size: 2.3rem; }
-.search .vlist .chan { margin: 0 1.3rem; }
+.search .vlist .chan { margin: 0 1.3rem; } .search .vlist .chan.tall .face { height: 26rem; padding: 2rem; }
 .pair, .need { display: flex; align-items: center; gap: 5rem; padding: 4rem; } .pair canvas, .need canvas { width: 36rem; height: 36rem; border-radius: 2.4rem; flex: none; image-rendering: pixelated; }
 .pair h1, .need h1 { font-size: 5.6rem; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; margin-bottom: 1.6rem; } .pair p, .need p { color: rgba(255, 255, 255, .92); margin-bottom: 1.4rem; }
 .pair .fine { font-size: 2.4rem; margin: 2rem 0 0; } .can, .steps { list-style: none; margin: 0; padding: 0; } .can li, .steps li { display: flex; align-items: center; gap: 1.8rem; padding: .9rem 0; line-height: 1.25; } .can .ic, .steps .ic { width: 3.6rem; height: 3.6rem; } .steps li > i { display: none; }

@@ -205,6 +205,31 @@ test('süzgeç: kategori + en az puan + kalite + metin birlikte daraltır; kalit
   assert.deepEqual(f({ op: 'sift', kind: 'vod', cats: ['1'], min: 7, q: '4K', text: 'bir', n: 50 }).items.map(i => i.name), ['Aksiyon Bir'], 'metin daha da daraltır');
   assert.equal(f({ op: 'sift', kind: 'vod', n: 50 }).total, 4, 'süzgeçsiz hepsi');
 });
+test('süzgeç: seçilen kategori o türde yoksa hiçbir şey gelmez', () => {
+  const f = S.engine(); f(S.WORDS);
+  f({ op: 'load', kind: 'series', cats: [{ id: '7', name: 'Belgesel' }], buf: Uint8Array.from(Buffer.from(JSON.stringify([{ series_id: 1, name: 'Dizi', category_id: '7' }]))).buffer });
+  assert.equal(f({ op: 'sift', kind: 'series', cats: [], n: 9 }).total, 0, 'boş kategori listesi "hepsi" demek değildir'); assert.equal(f({ op: 'sift', kind: 'series', cats: null, n: 9 }).total, 1);
+});
+test('süzgeç: yapımın öbür dildeki adı da aranır, kanallarda aranmaz', async () => {
+  const x = S.makeSource({ type: 'xtream', server: 'http://s', user: 'a', pass: 'b' }), f = S.engine(); f(S.WORDS); x.ready = async () => {}; x.ask = async m => f(m); x.fit = i => i;
+  for (const kind of ['vod', 'live']) f({ op: 'load', kind, cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify([{ stream_id: 1, name: 'Gizli Ada', category_id: '1' }]))).buffer });
+  assert.equal((await x.sift('vod', { text: 'hidden island', also: ['Gizli Ada'], n: 9 })).total, 1); assert.equal((await x.sift('live', { text: 'hidden island', also: ['Gizli Ada'], n: 9 })).total, 0);
+});
+test('film adı: kalite parantezli ve tireli de tanınır, adın parçası olan sözcüğe dokunulmaz', () => {
+  const f = S.engine(); f(S.WORDS); const want = { 'Uzun Yol (4K) (2021)': ['Uzun Yol', '2021', '4K'], 'Uzun Yol [4K]': ['Uzun Yol', undefined, '4K'], '4K | Uzun Yol (2021)': ['Uzun Yol', '2021', '4K'], 'Uzun Yol - 1080p (2021)': ['Uzun Yol', '2021', 'Full HD'], 'Uzun Yol HEVC 4K': ['Uzun Yol', undefined, '4K'], 'Raw (2016)': ['Raw', '2016', undefined], 'Gece Raw': ['Gece Raw', undefined, undefined], 'HD (2015)': ['HD', '2015', undefined], '1917 (2019)': ['1917', '2019', undefined], '1917 4K (2019)': ['1917', '2019', '4K'] };
+  const names = Object.keys(want); f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(names.map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }))))).buffer });
+  names.forEach((n, i) => { const o = f({ op: 'one', kind: 'vod', id: 'x:vod:' + (i + 1) }); assert.deepEqual([o.name, o.year, o.q], want[n], n); });
+});
+test('film rafı: aynı filmin 4K ve HD kopyası ayrı durur, aynı kalitedeki ikizi bir kez görünür', () => {
+  const f = S.engine(); f(S.WORDS); const l = ['Uzun Yol 4K (2021)', 'Uzun Yol HD (2021)', 'Uzun Yol HD (2021)'].map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }));
+  const r = f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf: Uint8Array.from(Buffer.from(JSON.stringify(l))).buffer });
+  assert.deepEqual(f({ op: 'page', kind: 'vod', cat: '1', from: 0, n: 9 }).items.map(i => i.q), ['4K', 'HD']); assert.equal(r.say['1'], 2, 'klasörün sayısı da aynı');
+});
+test('M3U adresi: ekranların kaynağa sorduğu her soru iletilir', () => {
+  const dir = path.join(__dirname, '../tv/js'), used = new Set(); for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'source.js')) for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\b(?:src|source)\.([a-z]\w*)\(/g)) used.add(m[1]); used.delete('known'); // known: ekran, varsa diye bakarak sorar
+  assert.ok(used.has('sift') && used.has('quals') && used.size > 8); const auto = S.makeSource({ type: 'm3u', url: 'http://s/get.php?username=a&password=b' }), flat = S.makeSource({ type: 'm3u', url: 'http://s/liste.m3u' }), x = S.makeSource({ type: 'xtream', server: 'http://s', user: 'a', pass: 'b' });
+  for (const n of used) if (typeof x[n] === 'function') assert.equal(typeof auto[n], 'function', 'M3U adresi bunu iletmiyor: ' + n); for (const n of ['sift', 'quals', 'cats']) assert.equal(typeof flat[n], 'function');
+});
 test('fragman: geçerli youtube kimliği öğeye işlenir, geçersiz/boş atılır', () => {
   const f = S.engine(); f(S.WORDS);
   const vod = [{ stream_id: 1, name: 'Fragmanlı (2021)', category_id: '1', youtube_trailer: 'dQw4w9WgXcQ' },
@@ -264,6 +289,15 @@ test('altyazı: yerli yapımda kendiliğinden açılmaz, yabancıda açılır, k
     fresh({ audios: [{ id: '1', lang: 'tur' }], audio: '1' }); P.autoSub(); assert.equal(P.sub, '-1', 'tek yerel dil sesi: altyazı açılmaz');
     fresh({ wishKey: 'd1', sub: 'm0' }); P.setSub('-1'); assert.equal(store.choice.d1.sub, 'off'); P.sub = '-1'; P.autoSub(); assert.equal(P.sub, '-1'); P.setSub('m0'); assert.equal(store.choice.d1.sub, 'tur');
   } finally { S.db.get = get; S.db.set = set; }
+});
+test('oynatıcı: "ekranı doldur" AVPlay’in kabul ettiği değerleri kullanır (eksi konum InvalidValuesError verir)', () => {
+  const was = S.player, had = ctx.webapis, rects = [], modes = [];
+  try {
+    ctx.webapis = { avplay: { setDisplayRect: (...r) => rects.push(r), setDisplayMethod: m => modes.push(m) } };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/player.js'), 'utf8'), ctx); const P = S.player;
+    for (const full of [false, true]) { P.full = full; P.mini = null; P.rect(); modes.push(P.method()); }
+    assert.deepEqual(rects, [[0, 0, 1920, 1080], [0, 0, 1920, 1080]]); assert.deepEqual(modes, ['PLAYER_DISPLAY_MODE_LETTER_BOX', 'PLAYER_DISPLAY_MODE_FULL_SCREEN']);
+  } finally { ctx.webapis = had; S.player = was; }
 });
 test('yeni bölümler: ilk bakışta susar, sonra yalnızca son bilinenden sonrasını sayar, izleneni düşer', () => {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/fresh.js'), 'utf8'), ctx); const F = S.fresh, show = { id: 'x:series:1', sid: 1, name: 'Dizi' }, ep = (season, num) => ({ id: 'e' + season + '-' + num, season, num, show });

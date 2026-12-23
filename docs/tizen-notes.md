@@ -24,6 +24,8 @@ Things we learned while building NvzTV that Samsung's documentation does not say
 
 ## AVPlay
 
+- `setDisplayRect` rejects negative values with `InvalidValuesError`, and `setVideoRoi` is for signage screens only. So there is no way to zoom in and crop the picture; `PLAYER_DISPLAY_MODE_FULL_SCREEN` fills the screen, and black bars that are part of the video stay.
+- `seekTo` during playback throws the buffer away. On a 4K HEVC MP4 the call itself blocked the page for 5 to 7 seconds, then 1 more second of buffering, although the server answered a range request in 0.25 seconds. `jumpForward` and `jumpBackward` block just as long. `PLAYER_BUFFER_FOR_RESUME` at 4 seconds only shortens the last part, by about 1 second.
 - Calling `setSelectTrack` while the buffer is filling locked the TV for 34 seconds. Wait until playback has started.
 - `stop()` and `close()` block the page for 100 to 400 ms, and rarely for 5 seconds. Do not call them in the key handler. `pause()` takes 2 ms.
 - `onstreamcompleted` does not arrive for some MP4 files: the state stays `PLAYING` on the last frame. Work out the end from the duration as well.

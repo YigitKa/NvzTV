@@ -57,12 +57,10 @@
       clearTimeout(this.barTimer); this.unmount(); this.rect(); this.report();
       return true;
     },
-    rect() {
-      const r = this.mini || { x: 0, y: 0, w: 1920, h: 1080 }; let x = r.x, y = r.y, w = r.w, h = r.h;
-      /* Ekranı doldur: oranı bozmadan görüntüyü büyüt, ekran kenarları kırpsın — filmin içine gömülü siyah bantları da keser. z gerçek TV'de ölçülüp ayarlanmalı. */
-      if (this.full && !this.mini) { const z = 1.33, nw = Math.round(w * z), nh = Math.round(h * z); x += Math.round((w - nw) / 2); y += Math.round((h - nh) / 2); w = nw; h = nh; }
-      quiet(() => av().setDisplayRect(x, y, w, h));
-    },
+    rect() { const r = this.mini || { x: 0, y: 0, w: 1920, h: 1080 }; quiet(() => av().setDisplayRect(r.x, r.y, r.w, r.h)); },
+    /* AVPlay'de kırparak büyütme yok: setDisplayRect eksi konumu InvalidValuesError ile geri çevirir, setVideoRoi yalnızca tabela ekranlarında.
+       Doldurmak görüntüyü ekrana yaymaktır; siyah bant yayının içindeyse kalır. */
+    method() { return this.full ? 'PLAYER_DISPLAY_MODE_FULL_SCREEN' : 'PLAYER_DISPLAY_MODE_LETTER_BOX'; },
 
     load() {
       const run = ++this.run, item = this.item, url = item.urls[this.urlAt], host = url.split('/')[2];
@@ -93,7 +91,7 @@
         this.rect();
         // Kanal 4 sn'lik görüntü birikince başlar: açılır açılmaz takılmıyor (TV'de ölçüldü; ayarsızken açıldıktan sonra 1-3 sn daha bekliyordu).
         if (this.live) quiet(() => { a.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4); a.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 8); });
-        a.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX'); // oran hep korunur; "ekranı doldur" yakınlaştırmayı rect() yapar
+        a.setDisplayMethod(this.method());
         this.guard(run); a.prepareAsync(mine(() => this.ready()), mine(e => this.error(String((e && e.name) || e))));
       } catch (e) { this.error(String(e.name || e)); }
     },
@@ -360,7 +358,7 @@
       }
       side.push(act('sub', S.t(this.audios.length > 1 ? 'Subtitles and audio' : 'Subtitles'), () => this.openSheet(), this.live && it.kind !== 'live' ? 'main' : ''));
       if (it.kind === 'live' || it.kind === 'vod') side.push(act(S.lib.isFav(it) ? 'hearted' : 'heart', S.t(S.lib.isFav(it) ? 'Remove from favourites' : 'Add to favourites'), () => { S.lib.toggleFav(it); this.refreshBar(); }));
-      side.push(act('fit', S.t(this.full ? 'Original ratio' : 'Fill the screen'), () => { this.full = !this.full; this.rect(); this.refreshBar(); }));
+      side.push(act('fit', S.t(this.full ? 'Original ratio' : 'Fill the screen'), () => { this.full = !this.full; quiet(() => av().setDisplayMethod(this.method())); this.refreshBar(); }));
       kids.push(S.el('div', { class: 'acts' }, [S.el('div', { class: 'gr' }, play), S.el('div', { class: 'gr' }, side)]));
       bar.textContent = ''; kids.forEach(k => bar.appendChild(k));
       const all = bar.querySelectorAll('.f'); if (had >= 0) S.focus(all[Math.min(had, all.length - 1)]);

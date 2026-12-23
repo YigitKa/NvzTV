@@ -168,7 +168,7 @@
       this.input = el('input', { class: 'f ask', type: 'text', placeholder: S.t('Search channels, movies and series'), 'aria-label': S.t('Search') });
       /* TV klavyesi son kelimeyi kimi zaman "input" demeden bırakıyor: kapanınca da bakılır. */
       this.input.oninput = this.input.onchange = this.input.onblur = () => later(this, 't', 450, () => this.typed());
-      this.pick = { tur: 'all', kat: '', min: 0, kal: '' };
+      this.pick = { tur: 'all', kat: '', min: 0, kal: '' }; this.cats = {}; this.quals = {}; this.got = {};
       this.defs = [
         { key: 'tur', label: () => S.t('Type|filter'), opts: () => [['all', S.t('All')], ['vod', S.t('Movies')], ['series', S.t('Series')], ['live', S.t('Live TV')]] },
         { key: 'kat', label: () => S.t('Category'), opts: () => [['', S.t('All')]].concat(this.names().map(n => [n, n])) },
@@ -178,93 +178,128 @@
       this.chips = this.defs.map((d, i) => S.btn('fchip', [el('span', { class: 'lbl', text: d.label() }), el('span', { class: 'val' }), el('span', { class: 'car' })], () => this.open(i)));
       this.clear = S.btn('fclear', [el('span', { text: S.t('Clear|filter') }), el('span', { class: 'x', text: '✕' })], () => this.wipe());
       this.bar = el('div', { class: 'fbar' }, this.chips.concat(this.clear));
-      this.drop = el('div', { class: 'drop glass' }); this.drop.hidden = true; this.openAt = -1;
+      this.drop = el('div', { class: 'drop' }); this.drop.hidden = true; this.openAt = -1;
       this.note = el('p', { class: 'note' });
-      this.grid = new S.VList({ cols: 8, rowH: 37, draw: (it, i) => this.tile(it, i), pick: (it, i) => this.go(it, i), onFocus: it => { if (it) { this.note.className = 'note where'; this.note.textContent = it._where || ''; this.note.hidden = !it._where; } } });
-      this.grid.el.addEventListener('focusout', e => { if (!this.grid.el.contains(e.relatedTarget)) this.restore(); });
+      this.grid = new S.VList({ cols: 8, rowH: 37, draw: it => this.tile(it), pick: it => this.go(it), onFocus: (it, i) => { this.say(this.where(it), true); if (this.more && i >= this.grid.items.length - this.grid.cols * 4) this.grow(); } });
+      this.grid.el.addEventListener('focusout', e => { if (!this.grid.el.contains(e.relatedTarget)) this.tell(); });
       this.el = el('div', { class: 'page search' }, [el('div', { class: 'askbox glass' }, [S.icon('search'), this.input]), this.bar, this.note, this.drop, this.grid.el]);
-      this.paint(); this.hint();
+      this.paint(); this.tell();
     }
     show() { S.sky.set('live'); }
-    kinds() { return this.pick.tur === 'all' ? ['vod', 'series'] : [this.pick.tur]; }
-    active() { return this.pick.tur !== 'all' || this.pick.kat || this.pick.min || this.pick.kal; }
-    names() { const f = this.facets; if (!f) return []; const s = []; this.kinds().forEach(k => (f.cats[k] || []).forEach(c => { if (s.indexOf(c.name) < 0) s.push(c.name); })); return s.sort((a, b) => a.localeCompare(b)); }
-    qvals() { const f = this.facets; if (!f) return []; const s = []; this.kinds().forEach(k => (f.quals[k] || []).forEach(q => { if (s.indexOf(q) < 0) s.push(q); })); return s; }
-    catIds(kind) { if (!this.pick.kat || !this.facets) return null; return (this.facets.cats[kind] || []).filter(c => c.name === this.pick.kat).map(c => c.id); }
+    get words() { return this.input.value.trim(); }
+    active() { return this.pick.tur !== 'all' || !!this.pick.kat || !!this.pick.min || !!this.pick.kal; }
+    /* Kategori ve kalite seçenekleri bu türlerden toplanır; yazılan sözcük ayrıca kanallarda da aranır. */
+    scope() { return this.pick.tur === 'all' ? ['vod', 'series'] : [this.pick.tur]; }
+    kinds() { return this.pick.tur === 'all' && this.words ? ['vod', 'series', 'live'] : this.scope(); }
+    names() { return Array.from(new Set([].concat(...this.scope().map(k => (this.cats[k] || []).map(c => c.name))))).sort((a, b) => a.localeCompare(b)); }
+    qvals() { return Array.from(new Set([].concat(...this.scope().map(k => this.quals[k] || [])))); }
+    /* null: kategori seçilmedi. Boş dizi: seçilen kategori bu türde yok. */
+    catIds(kind) { return this.pick.kat ? (this.cats[kind] || []).filter(c => c.name === this.pick.kat).map(c => c.id) : null; }
+    /* Tür başına kategoriler ve kaliteler. Okunamayan tür saklanmaz, sonraki açılışta yeniden istenir. */
+    ensure(ks) { return Promise.all(ks.map(k => this.got[k] || (this.got[k] = Promise.resolve(S.app.source).then(src => Promise.all([src.cats(k), src.quals(k)])).then(r => { this.cats[k] = r[0]; this.quals[k] = r[1]; }).catch(e => { console.warn(e); delete this.got[k]; })))); }
     paint() {
-      this.chips.forEach((c, i) => { const d = this.defs[i], v = this.pick[d.key], opts = d.opts(), hit = opts.find(o => String(o[0]) === String(v)); c.classList.toggle('set', String(v) !== String(opts[0][0])); c.querySelector('.lbl').textContent = d.label(); c.querySelector('.val').textContent = hit ? hit[1] : ''; });
-      this.clear.hidden = !this.active() && !this.input.value.trim();
+      this.chips.forEach((c, i) => { const d = this.defs[i], v = this.pick[d.key], opts = d.opts(), hit = opts.find(o => o[0] === v); c.classList.toggle('set', v !== opts[0][0]); c.querySelector('.val').textContent = hit ? hit[1] : v; });
+      this.clear.hidden = !this.active() && !this.words;
     }
-    hint() { this.note.className = 'note'; this.note.textContent = S.t('If your phone is paired, text you type on its Remote page is searched here too.'); this.note.hidden = false; }
-    restore() { if (!this.active() && !this.input.value.trim()) return this.hint(); this.note.className = 'note'; if (!this.grid.items.length) { this.note.hidden = false; const t = this.input.value.trim(); this.note.textContent = t ? S.t('No results for “{q}”.', { q: t }) : S.t('Nothing matches these filters.'); } else this.note.hidden = true; }
-    ensure() { return this.facets ? Promise.resolve(this.facets) : (this.loading || (this.loading = (async () => { const src = S.app.source, cats = {}, quals = {}; if (src) await Promise.all(['vod', 'series', 'live'].map(async k => { cats[k] = await src.cats(k).catch(() => []); quals[k] = await src.quals(k).catch(() => []); })); return (this.facets = { cats, quals }); })())); }
+
+    /* Not satırı: sonuçta gezerken "liste › kategori", yoksa durum. */
+    say(t, where) { this.note.className = where ? 'note where' : 'note'; this.note.textContent = t || ''; this.note.hidden = !t; }
+    tell() {
+      const text = this.words;
+      if (!text && !this.active()) return this.say(S.t('If your phone is paired, text you type on its Remote page is searched here too.'));
+      if (this.grid.items.length) return this.say('');
+      this.say(this.busy ? S.t('Loading…') : this.bad ? S.t('The list could not be loaded. Press OK to try again.') : text ? S.t('No results for “{q}”.', { q: text }) : S.t('Nothing matches these filters.'));
+    }
+    folder(it) { const l = (this.cats[it.kind] || []).filter(c => (it.cats || []).includes(c.id)); return (l.find(c => c.name === this.pick.kat) || l[0] || {}).name || ''; }
+    where(it) { return [(S.app.playlist || {}).name, this.folder(it)].filter(Boolean).join('  ›  '); }
+
     async open(i) {
-      this.openAt = i; const d = this.defs[i];
-      if ((d.key === 'kat' || d.key === 'kal') && !this.facets) { this.drop.hidden = false; this.drop.textContent = ''; this.drop.appendChild(el('div', { class: 'opt dim', text: S.t('Loading…') })); this.place(i); try { await this.ensure(); } catch (e) {} if (this.openAt !== i) return; }
-      this.fill(i);
-    }
-    fill(i) {
-      const d = this.defs[i], cur = this.pick[d.key]; this.drop.textContent = ''; this.drop.hidden = false;
-      d.opts().forEach(([val, label]) => { const on = String(val) === String(cur); this.drop.appendChild(S.btn('opt' + (on ? ' on' : ''), [el('span', { text: label }), on ? S.icon('check') : null], () => this.choose(d.key, val))); });
-      this.place(i); S.focus(this.drop.querySelector('.opt.on') || this.drop.firstChild);
+      this.openAt = i; const d = this.defs[i], ks = this.scope();
+      if ((d.key === 'kat' || d.key === 'kal') && !ks.every(k => this.cats[k])) { this.drop.hidden = false; this.drop.textContent = ''; this.drop.appendChild(el('div', { class: 'opt dim', text: S.t('Loading…') })); this.place(i); await this.ensure(ks); if (this.openAt !== i) return; }
+      const cur = this.pick[d.key]; this.drop.textContent = ''; this.drop.hidden = false;
+      d.opts().forEach(([val, label]) => { const on = val === cur; this.drop.appendChild(S.btn('opt' + (on ? ' on' : ''), [el('span', { text: label }), on ? S.icon('check') : null], () => this.choose(d.key, val))); });
+      this.place(i); this.step(this.drop.querySelector('.opt.on') || this.drop.firstChild);
     }
     place(i) { this.drop.style.left = (this.bar.offsetLeft + this.chips[i].offsetLeft) + 'px'; }
-    choose(key, val) { this.pick[key] = val; this.shut(); this.paint(); this.query(); }
+    /* Uzun menü ekrana sığmaz: odaktaki seçenek hep görünür kalsın. */
+    step(o) { S.focus(o); this.drop.scrollTop = o.offsetTop - (this.drop.clientHeight - o.offsetHeight) / 2; return true; }
+    choose(key, val) {
+      this.pick[key] = val;
+      if (key === 'tur') { if (!this.names().includes(this.pick.kat)) this.pick.kat = ''; if (!this.qvals().includes(this.pick.kal)) this.pick.kal = ''; } // yeni türde olmayan seçim kalmasın
+      this.shut(); this.query();
+    }
     shut() { this.drop.hidden = true; this.drop.textContent = ''; const c = this.chips[this.openAt]; this.openAt = -1; if (c) S.focus(c); }
-    wipe() { this.pick = { tur: 'all', kat: '', min: 0, kal: '' }; this.input.value = ''; this.last = ''; this.paint(); this.grid.set([]); this.hint(); S.focus(this.input); }
+    wipe() { this.run = (this.run || 0) + 1; this.pick = { tur: 'all', kat: '', min: 0, kal: '' }; this.input.value = this.last = ''; this.busy = this.bad = this.more = false; this.grid.set([]); this.paint(); this.tell(); S.focus(this.input); }
+
     typed() { if (this.input.value !== this.last) this.query(); }
     async query() {
-      const run = this.run = (this.run || 0) + 1, src = S.app.source, text = this.input.value.trim(); this.last = this.input.value; this.paint();
-      if (!src || (!this.active() && !text)) { this.grid.set([]); return this.hint(); }
-      if ((this.pick.kat || this.pick.kal) && !this.facets) { try { await this.ensure(); } catch (e) {} if (run !== this.run) return; }
-      this.note.hidden = true; const ks = this.kinds(), live = ks[0] === 'live';
-      this.grid.cols = live ? 6 : 8; this.grid.rowH = live ? 21 : 37;
-      this.catmap = {}; if (this.facets) ks.forEach(k => { const m = {}; (this.facets.cats[k] || []).forEach(c => { m[c.id] = c.name; }); this.catmap[k] = m; });
-      const also = text ? await S.alias(text).catch(() => []) : []; if (run !== this.run) return;
-      let bad = false; const parts = await Promise.all(ks.map(k => src.sift(k, { cats: this.catIds(k), min: this.pick.min, q: this.pick.kal || null, text: text || null, also: also, n: 240 }).then(r => r.items, () => { bad = true; return []; })));
-      if (run !== this.run) return;
-      const items = [].concat.apply([], parts).slice(0, 640); this.items = items; this.grid.set(items, 0); this.bad = bad && !items.length;
-      if (!items.length) { this.note.className = 'note'; this.note.hidden = false; this.note.textContent = bad ? S.t('The list could not be loaded. Press OK to try again.') : text ? S.t('No results for “{q}”.', { q: text }) : S.t('Nothing matches these filters.'); }
+      const run = this.run = (this.run || 0) + 1, text = this.words, ks = this.kinds(); this.last = this.input.value; this.also = []; this.size = 240; this.wide = null; this.bad = this.more = false; this.paint();
+      if (!S.app.source || (!text && !this.active())) { this.busy = false; this.grid.set([]); return this.tell(); }
+      this.busy = true; this.tell(); const names = this.ensure(ks); // klasör adları sonuçları bekletmesin
+      const parts = await this.fetch(ks); if (run !== this.run) return;
+      this.busy = false; this.lay(ks, parts);
+      names.then(() => { if (run === this.run && this.grid.has()) this.say(this.where(this.grid.items[this.grid.at]), true); });
+      /* Aynı yapımın öteki dildeki adı (S.alias) internetten, sonradan gelir: yeni sonuç getiriyorsa eklenir, kullanıcı sonuçlara inmişse ekran değişmez. */
+      if (text && ks[0] !== 'live') this.wide = S.alias(text).catch(() => []).then(async also => {
+        const free = () => run === this.run && !this.grid.has(); if (!also.length || !free()) return;
+        const more = await this.fetch(ks, also), sum = l => l.reduce((n, p) => n + p.total, 0); if (free() && sum(more) > sum(parts)) { this.also = also; this.lay(ks, more); }
+      });
+    }
+    fetch(ks, also) {
+      const src = S.app.source, none = { items: [], total: 0 }, o = { min: this.pick.min, q: this.pick.kal || null, text: this.words || null, also: also || this.also, n: this.size };
+      return Promise.all(ks.map(k => { const cats = this.catIds(k); return cats && !cats.length ? none : Promise.resolve().then(() => src.sift(k, Object.assign({ cats }, o))).catch(e => { console.warn(e); this.bad = true; return none; }); }));
+    }
+    /* Film ve dizi tek sırada: adı aranan sözcükle başlayanlar, sonra yeniden eskiye. Adı tutan kanallar en üstte bir sıra, kalanı en sonda. */
+    merge(ks, parts) {
+      if (ks[0] === 'live') { this.more = parts[0].total > parts[0].items.length; return parts[0].items; }
+      const w = S.fold(this.words).split(/[\s:.,-]+/).filter(Boolean)[0], hit = i => !!w && S.fold(i.name).startsWith(w), live = parts[2] || { items: [], total: 0 }, lead = live.items.filter(hit).slice(0, 8);
+      const all = parts[0].items.concat(parts[1] ? parts[1].items : []).map(i => [hit(i), i.added || 0, i]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, this.size).map(x => x[2]);
+      const left = parts[0].total + (parts[1] ? parts[1].total : 0) > all.length; this.more = left || live.total > live.items.length;
+      return lead.concat(all, left ? [] : live.items.filter(i => !lead.includes(i)));
+    }
+    lay(ks, parts) {
+      const had = this.grid.has(), live = ks[0] === 'live'; this.mixed = !live; this.grid.cols = live ? 6 : 8; this.grid.rowH = live ? 23 : 37;
+      this.grid.set(this.merge(ks, parts), 0); this.tell();
+      if (had && !this.grid.focus(0)) { this.inGrid = false; S.focus(this.chips[0]); } // yenilenen liste odağı düşürmesin
+    }
+    /* Sona yaklaşınca gerisi gelir: sıranın başı değişmediği için kartlar yerinde kalır. */
+    async grow() {
+      if (this.growing) return; this.growing = true; const run = this.run, ks = this.kinds(); this.size *= 2;
+      const parts = await this.fetch(ks); this.growing = false; if (run !== this.run) return;
+      this.grid.items = this.merge(ks, parts); this.grid.draw_();
     }
     tile(it) {
-      if (!it) return el('div', { class: 'card poster' }, [el('div', { class: 'face' })]);
-      const name = (this.catmap && this.catmap[it.kind] && this.catmap[it.kind][(it.cats || [])[0]]) || '', who = (S.app.playlist && S.app.playlist.name) || '';
-      it._where = [who, name].filter(Boolean).join('  ›  ');
-      if (it.kind === 'live') return V.channel(it, name);
-      const cap = it.kind === 'series' ? [it.year, S.genres(it.genre)].filter(Boolean).join(', ') : [it.rating ? '★ ' + S.num(it.rating) : '', it.year].filter(Boolean).join('  ');
-      return V.poster(it, cap);
+      if (it.kind === 'live') { const c = V.channel(it, this.folder(it)); if (this.mixed) c.classList.add('tall'); return c; }
+      return V.poster(it, (it.kind === 'series' ? [it.year, S.genres(it.genre)] : [it.rating ? '★ ' + S.num(it.rating) : '', it.year]).filter(Boolean).join(it.kind === 'series' ? ', ' : '  '));
     }
-    go(it) { if (!it) return; if (it.kind === 'live') { const ll = this.items.filter(x => x.kind === 'live'); return S.app.play(it, ll, ll.indexOf(it)); } return S.app.open(it.kind === 'series' ? new V.Show(it) : new V.Film(it)); }
-    text(t) { this.input.value = t; this.input.blur(); this.paint(); this.query().then(() => { if (S.app.page === this && this.grid.items.length) { S.app.zone = 'page'; this.grid.focus(0); } }); }
-    enter() { return S.focus(this.input); }
+    go(it) { this.inGrid = true; if (it.kind === 'live') { const l = this.grid.items.filter(x => x.kind === 'live'); return S.app.play(it, l, l.indexOf(it)); } return S.app.open(it.kind === 'series' ? new V.Show(it) : new V.Film(it)); }
+    text(t) { this.input.value = t; this.input.blur(); this.query().then(() => (this.grid.items.length ? 0 : this.wide)).then(() => { if (S.app.page === this && this.input.value === t && !this.down()) S.focus(this.chips[0]); }); }
+    down() { return this.grid.items.length ? (this.inGrid = this.grid.focus(0)) : false; }
+    /* Filmden ya da kanaldan dönünce kaldığı kartta durur; arama kutusuna gitse TV klavyesi açılırdı. */
+    enter() { return this.inGrid && this.grid.items.length ? this.grid.focus() : S.focus(this.input); }
     key(k) {
-      const act = document.activeElement;
+      const act = document.activeElement, up = e => { this.inGrid = false; return S.focus(e); };
       if (!this.drop.hidden) {
         const opts = Array.from(this.drop.children), i = opts.indexOf(act);
-        if (k === 'up') return i > 0 ? S.focus(opts[i - 1]) : true;
-        if (k === 'down') return i < opts.length - 1 ? S.focus(opts[i + 1]) : true;
-        if (k === 'ok') return act.run ? act.run() : true;
+        if (k === 'up' || k === 'down') { const o = i < 0 ? null : opts[i + (k === 'up' ? -1 : 1)]; return o ? this.step(o) : true; }
+        if (k === 'ok') return i < 0 ? true : act.run();
         this.shut(); return true;
       }
       if (act === this.input) {
-        if (k === 'up' || k === 'back') { act.blur(); return 'nav'; }
-        if (k === 'down') { act.blur(); return S.focus(this.chips[0]); }
-        if (k === 'ok') { act.blur(); if (this.bad || this.input.value !== this.last) this.query(); return S.focus(this.chips[0]); }
+        if (k === 'up' || k === 'back') { act.blur(); this.inGrid = false; return 'nav'; }
+        if (k === 'down' || k === 'ok') { act.blur(); if (this.bad || this.input.value !== this.last) this.query(); return up(this.chips[0]); }
         return false;
       }
       if (this.bar.contains(act)) {
-        const row = this.chips.concat(this.clear), i = row.indexOf(act);
-        if (k === 'left') return i > 0 && S.focus(row[i - 1]);
-        if (k === 'right') return i < row.length - 1 && S.focus(row[i + 1]);
-        if (k === 'up') return S.focus(this.input);
-        if (k === 'down') return this.grid.items.length ? this.grid.focus(0) : S.focus(this.input);
-        if (k === 'ok') return act.run && act.run();
-        if (k === 'back') return S.focus(this.input);
-        return false;
+        const row = this.chips.concat(this.clear.hidden ? [] : this.clear), i = row.indexOf(act);
+        if (k === 'left' || k === 'right') { const e = row[i + (k === 'left' ? -1 : 1)]; return e ? S.focus(e) : false; }
+        if (k === 'up' || k === 'back') return S.focus(this.input);
+        if (k === 'down') return this.down();
+        return k === 'ok' && act.run();
       }
-      if (k === 'ok') return act.run && act.run();
-      if (k === 'back') return S.focus(this.chips[0]);
-      if (!this.grid.key(k) && k === 'up') return S.focus(this.chips[0]);
+      if (k === 'ok') return act.run ? act.run() : this.enter();
+      if (k === 'back') return up(this.chips[0]);
+      if (!this.grid.key(k) && k === 'up') return up(this.chips[0]);
     }
   };
 

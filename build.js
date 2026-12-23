@@ -1,17 +1,22 @@
 'use strict';
 /* tv/ klasörünü TV'ye yüklenebilir pakete (.wgt = zip) çevirir. İmzalama ayrı adımdır. */
-const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const root = __dirname, tv = path.join(root, 'tv');
 
 function phone() {
   const S = { el() {}, fold: String }; new Function('S', fs.readFileSync(path.join(tv, 'js', 'icons.js'), 'utf8'))(S);
   const svg = n => { if (!S.ICONS[n]) throw new Error('Simge yok: ' + n); return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + S.ICONS[n] + '</svg>'; };
-  const src = fs.readFileSync(path.join(root, 'phone', 'index.html'), 'utf8'), all = langs(), pages = {};
+  const src = fs.readFileSync(path.join(root, 'phone', 'index.html'), 'utf8'), all = langs(), pages = {}, imza = stamp();
   Object.keys(all).forEach(l => {
-    const own = pick(all[l].texts, src), fill = { lang: l, locale: all[l].locale, texts: JSON.stringify(own).replace(/<\//g, '<\\/') };
+    const own = pick(all[l].texts, src), fill = { imza, lang: l, locale: all[l].locale, texts: JSON.stringify(own).replace(/<\//g, '<\\/') };
     pages[l] = src.replace(/\[\[([^[\]]+)\]\]/g, (m, t) => all[l].texts[t] || t).replace(/\{\{(\w+)\}\}/g, (m, n) => (fill[n] !== undefined ? fill[n] : svg(n)));
   });
   write('service/phone-page.js', 'module.exports = ', pages, 'phone/index.html ya da lang/*.json');
+}
+/* Geniş ekranda sayfanın istediği dosyaların özeti: tarayıcı onları saklar, içleri değişince yeniden alır. */
+function stamp() {
+  const h = crypto.createHash('sha1'); ['web/genis.js', 'web/genis.css'].concat(['lang', 'util', 'icons', 'weather', 'sky', 'nevzat', 'splash', 'cat'].map(n => 'js/' + n + '.js')).forEach(f => h.update(fs.readFileSync(path.join(tv, ...f.split('/')), 'utf8').replace(/\r\n/g, '\n')));
+  return h.digest('hex').slice(0, 10);
 }
 /* Diller: lang/*.json. TV ekranı hepsini (js/lang.js), servis yalnızca kendi metinlerini (service/lang.js), telefon sayfası da kendininkileri taşır. */
 function langs() {

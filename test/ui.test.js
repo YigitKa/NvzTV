@@ -119,6 +119,20 @@ test('MP4: gömülü altyazıları dil adıyla bulur, satırları zamanında get
   assert.equal(S.cueAt(m.cues, 1500), 'Merhaba dünya'); assert.match(S.cueAt(m.cues, 6000), /İkinci satır,\neğik/); assert.equal(S.cueAt(m.cues, 4000), '');
   await m.need(99000); assert.equal(S.cueAt(m.cues, 101000), 'Son söz'); m.pick(1); await m.need(0); assert.equal(S.cueAt(m.cues, 1500), 'Hello world'); assert.ok(asked < 20);
 });
+test('atlama: anahtar kareler dizinden okunur, kare boyları (megabaytlar) indirilmez', async () => {
+  const file = fs.readFileSync(path.join(__dirname, '../dev/media/test.mp4')), was = ctx.fetch; let asked = 0, got = 0;
+  ctx.fetch = async (u, o) => { const [, a, b] = /bytes=(\d+)-(\d+)/.exec(o.headers.Range), part = file.subarray(+a, Math.min(file.length, +b + 1)); asked++; got += part.length; return { ok: true, status: 206, url: u, headers: { get: k => (/range/i.test(k) ? 'bytes ' + a + '-' + b + '/' + file.length : null) }, arrayBuffer: async () => Uint8Array.from(part).buffer }; };
+  try { const m = new S.Mp4Subs('http://x/film.mp4'); await m.open(); assert.deepEqual(Array.from(m.keys.slice(0, 4)), [0, 3000, 6000, 9000]); assert.equal(m.keys.length, 60); assert.ok(asked < 5 && got < 2e5, asked + ' istek, ' + got + ' bayt'); } finally { ctx.fetch = was; }
+});
+test('atlama: +10 hep ileri, −10 hep geri götürür (TV hedeften sonraki anahtar kareye konduğu halde)', () => {
+  const gop = 10427, keys = Array.from({ length: 60 }, (_, i) => i * gop), tv = ms => keys.find(k => k >= ms); // TV'nin ölçülen davranışı
+  assert.equal(tv(27400 - 10000), 20854, 'eskiden: 27,4. saniyede −10, yalnızca 6,5 sn geri'); assert.equal(tv(23300 - 10000), 20854, 'eskiden: 23,3. saniyede −10, yalnızca 2,4 sn geri');
+  for (let from = 12000; from < 500000; from += 700) for (const d of [10000, -10000, 30000, -30000]) {
+    if (from + d < 0) continue; const to = S.keyNear(keys, from, from + d), land = tv(to - 150); assert.equal(land, to, 'istenen yere konar');
+    assert.ok((land - from) * Math.sign(d) >= 3000, from + ' ' + d + ' → ' + land); assert.ok(Math.abs(land - from - d) <= gop * .8, from + ' ' + d + ' → ' + land);
+  }
+  assert.equal(S.keyNear(null, 50000, 60000), 60000, 'dizin okunamadıysa eskisi gibi'); assert.equal(S.keyNear(keys, 2000, 0), 0, 'baştan başlat');
+});
 test('dil adları: ekrandaki dille yazılır, bilinmeyen boş kalır', () => {
   assert.equal(S.langName('tur'), 'Türkçe'); assert.equal(S.langName('eng'), 'İngilizce'); assert.equal(S.langName('may'), 'Malayca'); assert.equal(S.langName('tha'), 'Tayca'); assert.equal(S.langName('und'), ''); assert.equal(S.langName(''), ''); assert.equal(tv('en-GB').langName('ger'), 'German'); assert.equal(S.langName('English'), 'İngilizce'); assert.ok(S.sameLang('tur', 'tr-TR') && !S.sameLang('', ''));
 });
@@ -170,6 +184,31 @@ test('arama iki dilde: yapımın öbür dildeki adı Vikipedi’den gelir, inter
     const f = S.engine(), buf = Uint8Array.from(Buffer.from(JSON.stringify(['Avengers: Endgame (2019)', 'Yenilmezler (2012)', 'Başka (2020)'].map((name, i) => ({ stream_id: i + 1, name, category_id: '1' }))))).buffer; f({ op: 'load', kind: 'vod', cats: [{ id: '1', name: 'A' }], buf });
     assert.deepEqual(Array.from(f({ op: 'find', kind: 'vod', q: 'avengers', also, n: 9 }), i => i.name).sort(), ['Avengers: Endgame', 'Yenilmezler']);
     ctx.fetch = async () => { throw new Error('internet yok'); }; assert.deepEqual(plain(await S.alias('Baba')), []);
+  } finally { ctx.fetch = was; }
+});
+/* Arama testlerinde ortak küçük liste: [ad, puan, kaç klasörde] */
+const shelfOf = (rows, kind) => { const f = S.engine(); f(S.WORDS); f({ op: 'load', kind: kind || 'vod', cats: ['1', '2', '3', '4', '5'].map(id => ({ id, name: 'K' + id })), buf: Uint8Array.from(Buffer.from(JSON.stringify(rows.map(([name, rating, n], i) => ({ stream_id: i + 1, name, rating, category_id: '1', category_ids: ['1', '2', '3', '4', '5'].slice(0, n || 1), added: 1000 - i }))))).buffer }); return f; };
+const SHOWN = [['Heaven (2002)', 6.8], ['Avengement (2019)', 6.4], ['Avengers: Endgame (2019)', 8.2, 5], ['Yenilmezler (2012)', 8, 5], ['The Spiderwick Chronicles (2008)', 6.5, 2], ['Örümcek Adam 2 (2004)', 7.3, 4], ['Örümcek-Adam: Eve Dönüş Yok (2021)', 7.9, 5], ['Aşk (2012)', 7.8, 2], ['Aşk Sana Benzer (2015)', 5.4], ['X-Men: Apocalypse (2016)', 6.5, 3]];
+test('arama: yarım kelime yeter; öbür dildeki adı tutan film, adı tutanla aynı sırada durur', () => {
+  const f = shelfOf(SHOWN), ask = (text, also, more) => Array.from(f(Object.assign({ op: 'sift', kind: 'vod', text, also, n: 20 }, more)).items, i => i.name);
+  assert.deepEqual(ask('aven', ['Yenilmezler', 'The Avengers']), ['Yenilmezler', 'Avengers: Endgame', 'Avengement'], 'Heaven gelmez, Yenilmezler sona atılmaz');
+  assert.deepEqual(ask('spid', ['Örümcek-Adam: Eve Dönüş Yok', 'Spider-Man: No Way Home', 'Örümcek Adam 2', 'Spider-Man 2']), ['Örümcek-Adam: Eve Dönüş Yok', 'Örümcek Adam 2', 'The Spiderwick Chronicles']);
+  assert.deepEqual(ask('love', ['Aşk', 'Love']), ['Aşk'], 'tek kelimelik ad, o kelimeyle başlayan her filmi getirmez');
+  assert.deepEqual(ask('xmen'), ['X-Men: Apocalypse'], 'tire ve boşluk fark etmez'); assert.deepEqual(ask('adam eve'), ['Örümcek-Adam: Eve Dönüş Yok']);
+  assert.deepEqual(ask('avengrs'), [], 'harf hatası kendiliğinden hoş görülmez'); assert.deepEqual(ask('avengrs', [], { loose: true }), ['Avengers: Endgame']); assert.deepEqual(ask('eaven', [], { loose: true }), ['Heaven'], 'en son kelimenin ortasına bakılır');
+});
+test('arama: süzülen sonuç seçilen düzende sıralanır', () => {
+  const f = shelfOf(SHOWN), ask = (sort, text) => Array.from(f({ op: 'sift', kind: 'vod', text, sort, min: 7, n: 20 }).items, i => i.name);
+  assert.deepEqual(ask('best').slice(0, 2), ['Avengers: Endgame', 'Yenilmezler']); assert.deepEqual(ask('year').slice(0, 2), ['Örümcek-Adam: Eve Dönüş Yok', 'Avengers: Endgame']);
+  assert.equal(ask('name')[0], 'Aşk'); assert.deepEqual(ask('year', 'örümcek'), ['Örümcek-Adam: Eve Dönüş Yok', 'Örümcek Adam 2'], 'yazı varken de seçilen düzen geçerli');
+});
+test('öbür dildeki ad: Vikipedi’ye yazının başı sorulur, öğrenilen ad bir daha sorulmaz, çok sorulunca susulur', async () => {
+  const was = ctx.fetch, urls = []; let code = 200; const page = (title, tr, index) => ({ title, index, langlinks: [{ lang: 'tr', title: tr }] });
+  ctx.fetch = async u => { urls.push(u); return { ok: code === 200, status: code, json: async () => ({ query: { pages: [page('Zorro (film)', 'Maskeli Zorro', 1), page('Zorro Returns', 'Zorro Dönüyor', 2), page('Zorro Rides', 'Zorro At Üstünde', 3)] } }) }; };
+  try {
+    assert.ok((await S.alias('zor')).includes('Maskeli Zorro')); assert.ok(urls.length === 1 && urls[0].includes('generator=prefixsearch') && urls[0].includes('gpssearch=zor')); assert.ok(S.aliasNow('zorr').includes('Maskeli Zorro'), 'internet beklenmeden');
+    await S.alias('zor'); await S.alias('zorr'); assert.equal(urls.length, 1, 'aynı adlar yeniden sorulmaz'); assert.deepEqual(plain(await S.alias('zo')), [], 'iki harf çok kısa');
+    code = 429; await S.alias('kuzgun'); const n = urls.length; await S.alias('kuzguncuk'); assert.equal(urls.length, n, 'reddedilince bir süre sorulmaz');
   } finally { ctx.fetch = was; }
 });
 test('arama: aynı ad+kategori canlı kanal tek görünür, farklı kategorideki kalır', () => {
@@ -307,6 +346,26 @@ test('oynatıcı: "ekranı doldur" AVPlay’in kabul ettiği değerleri kullanı
     assert.deepEqual(rects, [[0, 0, 1920, 1080], [0, 0, 1920, 1080]]); assert.deepEqual(modes, ['PLAYER_DISPLAY_MODE_LETTER_BOX', 'PLAYER_DISPLAY_MODE_FULL_SCREEN']);
   } finally { ctx.webapis = had; S.player = was; }
 });
+test('oynatıcı: atlama anahtar kareden hemen önceye istenir; art arda basış toplanır', () => {
+  const was = S.player, had = ctx.webapis, sent = [];
+  try {
+    ctx.webapis = { avplay: { seekTo: (ms, ok) => { sent.push(ms); ok(); } } }; vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/player.js'), 'utf8'), ctx);
+    const P = Object.assign(S.player, { flash() {}, showBar() {}, refreshTime() {}, applyTracks() {}, text() {}, report() {}, started: true, live: false, dur: 6e6, seekTo: null, pos: 23300, keys: [0, 10427, 20854, 31281, 41708] }), go = (...d) => { d.forEach(x => P.seek(x)); P.commitSeek(); return P.pos; };
+    assert.equal(go(-10000), 10427); assert.equal(go(10000, 10000), 31281); P.keys = null; P.pos = 23300; assert.equal(go(10000), 33300); assert.deepEqual(sent, [10277, 31131, 33300]); assert.equal(P.seekTo, null);
+  } finally { ctx.webapis = had; S.player = was; }
+});
+test('oynatıcı: kaldığı yerden devam ederken önce dosyanın dizini okunur, önceki anahtar kareden başlanır; dizin okunamazsa eski yere gidilir', async () => {
+  assert.equal(S.keyBefore([0, 10427, 20854], 20000), 10427); assert.equal(S.keyBefore([0, 10427], 10427), 10427); assert.equal(S.keyBefore(null, 5), null);
+  const was = S.player, had = ctx.webapis, lib = S.lib, Own = S.Mp4Subs, order = [];
+  try {
+    ctx.webapis = { avplay: { getDuration: () => 6e6, seekTo: (ms, ok) => { order.push('git ' + ms); ok(); }, play: () => order.push('oyna') } }; vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/player.js'), 'utf8'), ctx);
+    for (const [keys, to] of [[[0, 10427, 20854, 31281], 'git 20704'], [null, 'git 25000']]) {
+      order.length = 0; S.lib = Object.assign({}, lib, { progress: { f: { pos: 25000 } } }); S.Mp4Subs = class { constructor() { this.known = new Promise(r => { this.tell = r; }); } async open() { await null; order.push('dizin'); this.keys = keys; this.tell(); return []; } stop() {} };
+      const P = Object.assign(S.player, { item: { id: 'f', kind: 'vod', urls: ['http://x/f.mp4'] }, urlAt: 0, live: false, opts: {}, own: null, keys: null, run: (S.player.run || 0) + 1, started: false, mute: {}, redrawSheet() {}, waiting() {}, showBar() {}, report() {}, fill() {}, tuned() {}, readTracks() {}, autoTracks() {}, refreshBar() {} });
+      P.ready(); assert.deepEqual(order, []); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(order, ['dizin', to, 'oyna']);
+    }
+  } finally { ctx.webapis = had; S.player = was; S.lib = lib; S.Mp4Subs = Own; }
+});
 test('yeni bölümler: ilk bakışta susar, sonra yalnızca son bilinenden sonrasını sayar, izleneni düşer', () => {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/fresh.js'), 'utf8'), ctx); const F = S.fresh, show = { id: 'x:series:1', sid: 1, name: 'Dizi' }, ep = (season, num) => ({ id: 'e' + season + '-' + num, season, num, show });
   F.save = () => {}; F.all = {}; const r = F.rec(show); assert.equal(F.compare(r, [ep(1, 1), ep(1, 2)]), 0); assert.equal(F.compare(r, [ep(1, 1), ep(1, 2)]), 0);
@@ -329,6 +388,22 @@ test('telefon listesi: yayın adresi, kullanıcı adı ve şifre telefona gitmez
     await S.desk.answer({ id: '2', op: 'about', kind: 'vod', it: c.it }); assert.equal(sent[1].out.back, 'http://p/2.jpg'); assert.ok(!/ali|gizli|movie/.test(JSON.stringify(sent)));
     await S.desk.answer({ id: '3', op: 'constructor' }); assert.equal(sent[2].out.ok, false);
   } finally { Object.assign(S, had); }
+});
+test('bilgisayar sayfası: canlı TV ve uygulama yanıtlarında yayın adresi ve şifre yok; bilinmeyen HDMI açılmaz', async () => {
+  const kanal = { id: 'l:http://s/live/ali/gizli/7.ts', kind: 'live', name: 'Kanal', q: '4K', epg: 'k.tr', logo: 'http://p/k.png', logo2: 'http://s/logo/gizli.png', urls: ['http://s/live/ali/gizli/7.ts'] }, sent = [], had = { app: S.app, link: S.link, player: S.player, lib: S.lib, apps: S.apps };
+  const src = { p: { user: 'ali', pass: 'gizli' }, cats: async () => [{ id: '1', name: 'Ulusal', n: 1, url: 'http://s/ali/gizli' }], page: async () => ({ items: [kanal], total: 1 }), now: async () => [{ title: 'Haber', start: 1, end: 2, url: 'http://s/ali/gizli' }], details: async i => i };
+  Object.assign(S, { views: S.views || {}, player: {}, lib: { favs: [kanal, { id: 'm:1', kind: 'vod', name: 'Film' }], recent: [kanal], progress: {}, shows: {} }, link: { post: (p, d) => { sent.push(JSON.parse(JSON.stringify(d.out))); return Promise.resolve(); } }, app: { source: src }, apps: { list: [{ id: 'a.1', name: 'Uygulama', kind: 'web' }, { id: 'ev', name: 'TV', kind: 'home' }], real: async () => null } });
+  try {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../tv/js/desk.js'), 'utf8'), ctx); const sor = async q => { await S.desk.answer(Object.assign({ id: '1' }, q)); return sent[sent.length - 1]; };
+    const l = await sor({ op: 'live' }); assert.equal(l.fav.length, 1); assert.deepEqual(l.cats, [{ id: '1', name: 'Ulusal', n: 1 }]); assert.deepEqual(l.rec[0].pics, ['http://p/k.png']); assert.equal(l.rec[0].q, '4K');
+    const s = await sor({ op: 'page', kind: 'live', cat: '1', from: 0, n: 5 }); assert.equal(s.items[0].name, 'Kanal'); assert.deepEqual((await sor({ op: 'now', it: s.items[0].it })).list, [{ title: 'Haber', start: 1, end: 2 }]);
+    assert.deepEqual((await sor({ op: 'apps' })).items, [{ id: 'a.1', name: 'Uygulama', kind: 'web', pic: '' }]); assert.equal((await sor({ op: 'open', it: 'a.1' })).ok, false);
+    assert.ok(!/ali|gizli/.test(JSON.stringify(sent)), JSON.stringify(sent)); assert.equal(S.desk.face(kanal), 'http://p/k.png'); assert.equal(S.desk.face({ logo: 'http://s/ali/1.jpg' }), '');
+  } finally { Object.assign(S, had); }
+});
+test('bilgisayar sayfası: dosyalarını yalnızca geniş ekran ister, adresleri içeriğe göre değişir', () => {
+  const p = require('../tv/service/phone-page.js').tr; assert.match(p, /href="\/web\/genis\.css\?v=[0-9a-f]{10}" media="\(min-width:900px\)"/); assert.match(p, /'\.js\?v=[0-9a-f]{10}'/); assert.doesNotMatch(p, /<script[^>]+src=/);
+  assert.doesNotMatch(read('tv/index.html'), /web\/genis/); // TV bu düzeni yüklemez
 });
 test('kanal önce m3u8 ile açılır, .ts yedektir; eski sırayla saklanmış kanal da düzelir', () => {
   const src = S.makeSource({ type: 'xtream', server: 'http://s', user: 'a', pass: 'b' }), i = src.dress({ kind: 'live', sid: 7 });
@@ -390,7 +465,7 @@ test('dil: TV’nin dilinden gelir, seçilirse o geçerli olur, çevirisi olmaya
 });
 /* Koddaki bütün metinler: S.t('…'), S.n(…), this.t(…), T(…) ve telefon sayfasındaki [[…]] */
 function texts() {
-  const used = new Map(), add = (k, f) => used.set(k, f), files = fs.readdirSync(path.join(__dirname, '../tv/js')).filter(f => f !== 'lang.js').map(f => 'tv/js/' + f).concat('tv/service/index.js', 'phone/index.html');
+  const used = new Map(), add = (k, f) => used.set(k, f), files = fs.readdirSync(path.join(__dirname, '../tv/js')).filter(f => f !== 'lang.js').map(f => 'tv/js/' + f).concat('tv/web/genis.js', 'tv/service/index.js', 'phone/index.html');
   for (const f of files) {
     const s = read(f); if (f.endsWith('.html')) for (const m of s.matchAll(/\[\[([^[\]]+)\]\]/g)) add(m[1], f);
     for (const m of s.matchAll(/(?:S\.t|S\.n|self\.t|this\.t|[^\w.]T)\(/g)) {
@@ -401,7 +476,7 @@ function texts() {
   return used;
 }
 test('dil: koddaki her metnin her dilde çevirisi var, {yer tutucuları} aynı; kullanılmayan çeviri yok', () => {
-  const used = texts(); assert.ok(used.size > 350, String(used.size)); const holes = s => (s.match(/\{\w+\}/g) || []).sort().join(), all = ['tv/js', 'tv/service'].flatMap(d => fs.readdirSync(path.join(__dirname, '..', d)).filter(f => !/^(lang|phone-page)\.js$/.test(f)).map(f => read(d + '/' + f))).join('\n') + read('phone/index.html') + Object.keys(LANGS.en.words).map(k => "'" + k + "'").join();
+  const used = texts(); assert.ok(used.size > 350, String(used.size)); const holes = s => (s.match(/\{\w+\}/g) || []).sort().join(), all = ['tv/js', 'tv/web', 'tv/service'].flatMap(d => fs.readdirSync(path.join(__dirname, '..', d)).filter(f => /\.js$/.test(f) && !/^(lang|phone-page)\.js$/.test(f)).map(f => read(d + '/' + f))).join('\n') + read('phone/index.html') + Object.keys(LANGS.en.words).map(k => "'" + k + "'").join();
   for (const l of Object.keys(LANGS)) if (l !== 'en') {
     assert.deepEqual([...used].filter(([k]) => LANGS[l].texts[k] === undefined).map(x => x.join(' | ')), [], l + ' dilinde eksik'); assert.deepEqual(Object.keys(LANGS.en.words).filter(k => k !== '_' && LANGS[l].texts[k] === undefined), [], l + ' dilinde eksik konu');
     for (const [k, v] of Object.entries(LANGS[l].texts)) { assert.equal(holes(v), holes(k), l + ': ' + k); assert.ok(all.includes("'" + k + "'") || all.includes('[[' + k + ']]'), l + ': kullanılmıyor: ' + k); }
@@ -411,7 +486,7 @@ test('dil: koddaki her metnin her dilde çevirisi var, {yer tutucuları} aynı; 
 test('dil: üretilen dosyalar güncel, ekrandaki metinler kodda Türkçe durmuyor', () => {
   for (const f of ['tv/js/lang.js', 'tv/service/lang.js', 'tv/service/phone-page.js']) { const was = read(f); require('../build.js').make(); assert.equal(read(f), was, f); }
   const pages = require('../tv/service/phone-page.js'); for (const l of Object.keys(LANGS)) { assert.match(pages[l], new RegExp('<html lang="' + l + '">')); assert.doesNotMatch(pages[l], /\{\{|\[\[(?!T\()/); } assert.match(pages.tr, /Film ya da dizi ara/); assert.match(pages.en, /Search movies and series/);
-  for (const f of fs.readdirSync(path.join(__dirname, '../tv/js')).filter(f => !/^(lang|nevzat)\.js$/.test(f)).map(f => 'tv/js/' + f).concat('tv/service/index.js')) {
+  for (const f of fs.readdirSync(path.join(__dirname, '../tv/js')).filter(f => !/^(lang|nevzat)\.js$/.test(f)).map(f => 'tv/js/' + f).concat('tv/web/genis.js', 'tv/service/index.js')) {
     const s = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '').replace(/console\.\w+\([^)]*\)/g, '').replace(/new Error\([^)]*\)/g, ''); const bad = (s.match(/'[^'\n]*'/g) || []).filter(x => /[çğıöşüÇĞİÖŞÜ]/.test(x) && / /.test(x)); assert.deepEqual(bad.filter(x => !/note\(/.test(x) && !/önde |ekranda | isteyerek| uyku| kendi| sakin/.test(x)), [], f);
   }
 });

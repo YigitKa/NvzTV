@@ -53,9 +53,9 @@ Scan the QR code on the TV, enter the 6-digit code it shows, and your phone turn
 
 These are live screenshots of the phone page, taken in a browser.
 
-**On a computer,** open the address written on the TV's Phone page. The same page uses the wide screen, and in the Remote tab the keyboard works as a remote: arrows, Enter for OK, Esc or Backspace for Back. While you are in a text box, the keys write there.
+**On a computer,** open `http://nevzat.local:8787` while it is on the same network as the TV. If your network does not find that name, use the IP address written on the TV's Phone page; each of the two addresses is paired once. No QR code is needed: press "Show the code on the TV" and type the six digits. On a wide screen the page looks like the TV: movies, series, channels and your apps in shelves, and what you click opens on the TV. Type anywhere to search, paste a link or drop a subtitle file on the page to send it. The remote and the settings open at the side; while the remote is open the keyboard works as one: arrows, Enter for OK, Esc or Backspace for Back.
 
-**Pairing** is done once per device. The code works for 3 minutes, and after five wrong tries pairing is locked for 10 minutes. Settings → Paired devices on the TV lists them; a device you remove there loses access at once.
+**Pairing** is done once per device. The code works for 3 minutes, and after five wrong tries pairing is locked for 10 minutes. The Phone page on the TV shows the paired devices, and Settings → Paired devices lists them all; a device you remove loses access at once.
 
 **Updating from 1.6 or earlier:** phones that were already connected switch over by themselves. The list then also has a row called Old QR link: anyone who knows that link can still connect without a code. Remove the row when all your phones have switched. It also closes when you remove any device.
 
@@ -104,6 +104,10 @@ Your IPTV details and watch history stay on the TV. There is no NvzTV server, ac
 | [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos) through GitHub and jsDelivr | Channel logos | Which logos are shown |
 | YouTube | Title and picture of videos you sent | Video address |
 
+On a computer the page itself asks Open-Meteo for the forecast and loads posters and logos from the addresses in your list, as the TV does. The TV never sends it your IPTV user name, password or stream addresses.
+
+The TV announces the name `nevzat.local` on your home network only; no server outside is asked.
+
 The phone page runs on port 8787 of the TV. It accepts commands only from devices paired with the code on the TV screen. Each device has its own key; the TV stores only a hash of it, and removing the device in Settings makes the key useless. The connection is plain HTTP: do not use it on a network you do not trust and do not open the port to the internet.
 
 ## Building your own Tizen TV app?
@@ -120,6 +124,7 @@ Samsung's documentation leaves a lot to trial and error. These parts work on a r
 | Remote control navigation and lists of thousands of rows | [`tv/js/nav.js`](tv/js/nav.js) |
 | Read a large Xtream or M3U list in a worker | [`tv/js/source.js`](tv/js/source.js) |
 | Serve a page to the phone from the TV, on Node 4 | [`tv/service/index.js`](tv/service/index.js) |
+| Give the TV a name on the home network (mDNS), on Node 4 without packages | [`tv/service/mdns.js`](tv/service/mdns.js) |
 | Send remote keys to the TV and turn it off | `Remote` in [`tv/service/index.js`](tv/service/index.js) |
 | Build a `.wgt` without Tizen Studio | [`build.js`](build.js) |
 | Develop without a TV | [`dev/server.js`](dev/server.js), [`dev/mock-tizen.js`](dev/mock-tizen.js) |

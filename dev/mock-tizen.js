@@ -35,7 +35,8 @@
       pause() { need('pause', 'PLAYING', 'PAUSED'); state = 'PAUSED'; v.pause(); },
       stop() { need('stop', 'NONE', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); if (v) v.pause(); clear(); state = v ? 'IDLE' : 'NONE'; },
       close() { need('close', 'NONE', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); clear(); if (v) v.remove(); v = null; text = null; audio = 1; seeking = false; state = 'NONE'; },
-      seekTo(ms, ok) { need('seekTo', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); seeking = true; v.currentTime = ms / 1000; setTimeout(() => { seeking = false; if (ok) ok(); }, 200); },
+      /* Gerçek TV gibi: hedeften sonraki anahtar kareye konar (test.mp4'te 3 sn'de bir). */
+      seekTo(ms, ok) { need('seekTo', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); seeking = true; LOG.push('seekTo ' + ms); v.currentTime = Math.min(v.duration - 1, Math.ceil(ms / 3000) * 3); setTimeout(() => { seeking = false; if (ok) ok(); }, 200); },
       getState: () => state,
       getCurrentTime() { return v ? Math.round(v.currentTime * 1000) : 0; },
       getDuration() { return v && !live() ? Math.round(v.duration * 1000) : 0; },

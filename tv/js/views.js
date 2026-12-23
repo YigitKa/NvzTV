@@ -3,8 +3,7 @@
 (function () {
   const el = S.el, V = S.views = {};
   const clockOf = t => S.hm(t);
-  const deg = n => (Math.round(n) === 0 ? 0 : Math.round(n)) + '°';
-  const hours = m => [m >= 60 ? S.t('{n} h', { n: Math.floor(m / 60) }) : '', m % 60 ? S.t('{n} min', { n: m % 60 }) : ''].filter(Boolean).join(' '), pct = n => S.t('{n}%', { n });
+  const hours = m => [m >= 60 ? S.t('{n} h', { n: Math.floor(m / 60) }) : '', m % 60 ? S.t('{n} min', { n: m % 60 }) : ''].filter(Boolean).join(' ');
   const go = (cls, icon, text, run) => S.btn('go ' + (cls || ''), [icon ? S.icon(icon) : null, el('span', { text })], run);
   const plain = u => { const s = u.replace(/^https?:\/\/(www\.)?/, ''); try { return decodeURI(s); } catch (e) { return s; } };
   const later = (o, k, ms, f) => { clearTimeout(o[k]); o[k] = setTimeout(f, ms); };
@@ -114,20 +113,7 @@
     weather() {
       const W = S.weather, d = W.data, sig = [W.place, d && d.at, new Date().getHours(), W.phase(), W.sky()].join(); if (this.wxSig === sig) return; this.wxSig = sig; this.wx.textContent = '';
       if (!d) { this.wx.appendChild(el('div', { class: 'now' }, [el('h1', { text: W.place || S.t('Weather') }), el('p', { text: W.spot ? S.t('Loading the weather…') : S.t('Pick your city in Settings.') })])); return; }
-      const next = W.next(26), n = d.now, today = d.days.find(x => Math.abs(x.at - Date.now()) < 12.5 * 3600e3) || d.days[0], tom = d.days[d.days.indexOf(today) + 1] || today;
-      const wet = next.slice(0, 14).find(h => h.rain >= 50), sun = [['rise', today.rise, S.t('Sunrise')], ['set', today.set, S.t('Sunset')], ['rise', tom.rise, S.t('Sunrise')]].find(x => x[1] > Date.now()) || ['rise', tom.rise, S.t('Sunrise')];
-      const fact = (icon, name, val) => el('div', { class: 'fact' }, [S.icon(icon), el('div', {}, [el('b', { text: val }), el('small', { text: name })])]);
-      this.wx.appendChild(dusk());
-      this.wx.appendChild(el('div', { class: 'now' }, [
-        el('div', { class: 'big' }, [S.wicon(n.code, n.day), el('span', { class: 'deg', text: deg(n.t) }), el('div', { class: 'say' }, [el('h1', { text: W.place }), el('p', { text: W.label(n.code) }), el('p', { class: 'range' }, [S.icon('up'), el('span', { text: deg(today.max) }), S.icon('down'), el('span', { text: deg(today.min) })])])]),
-        el('div', { class: 'factrow' }, [fact('thermo', S.t('Feels like'), deg(n.feels)), fact('wind', S.t('Wind'), S.t('{n} km/h', { n: Math.round(n.wind) })), fact('drop', S.t('Humidity'), pct(n.hum)), wet ? fact('umbrella', W.kind(wet.code) === 'snow' ? S.t('Snow expected') : S.t('Rain expected'), W.clock(wet.at)) : fact(sun[0], sun[2], W.clock(sun[1]))]),
-        el('div', { class: 'hours glass' }, next.filter((h, i) => i % 3 === 0).slice(0, 8).map((h, i) => el('div', { class: 'hour' + (i ? '' : ' first') }, [el('small', { text: i ? W.clock(h.at) : S.t('Now') }), S.wicon(i ? h.code : n.code, i ? h.day : n.day), el('b', { text: deg(i ? h.t : n.t) }), el('em', { text: h.rain >= 20 ? pct(h.rain) : '' })])))
-      ]));
-      const lo = Math.min.apply(null, d.days.map(x => x.min)), hi = Math.max.apply(null, d.days.map(x => x.max)), span = Math.max(4, hi - lo);
-      this.wx.appendChild(el('div', { class: 'week glass' }, d.days.map(x => {
-        const fill = el('i'); fill.style.cssText = 'left:' + (x.min - lo) / span * 100 + '%;right:' + (hi - x.max) / span * 100 + '%;background:linear-gradient(90deg,' + W.color(x.min) + ',' + W.color((x.min + x.max) / 2) + ',' + W.color(x.max) + ')';
-        return el('div', { class: 'day' + (x === today ? ' today' : '') }, [el('b', { text: x === today ? S.t('Today') : W.weekday(x.at) }), S.wicon(x.code, true), el('em', { text: x.rain >= 20 ? pct(x.rain) : '' }), el('span', { class: 'lo', text: deg(x.min) }), el('div', { class: 'span' }, fill), el('span', { class: 'hi', text: deg(x.max) })]);
-      })));
+      this.wx.appendChild(dusk()); W.panel().forEach(x => this.wx.appendChild(x));
     }
     enter() { return this.rows.focus(); }
     key(k) { if (k === 'back') { if (this.rows.at > 0) { this.rows.at = 0; return this.rows.focus(); } return 'nav'; } if (!this.rows.key(k) && k === 'up') return 'nav'; }
@@ -167,27 +153,32 @@
     constructor() {
       this.input = el('input', { class: 'f ask', type: 'text', placeholder: S.t('Search channels, movies and series'), 'aria-label': S.t('Search') });
       /* TV klavyesi son kelimeyi kimi zaman "input" demeden bırakıyor: kapanınca da bakılır. */
-      this.input.oninput = this.input.onchange = this.input.onblur = () => later(this, 't', 450, () => this.typed());
-      this.pick = { tur: 'all', kat: '', min: 0, kal: '' }; this.cats = {}; this.quals = {}; this.got = {};
+      this.input.oninput = this.input.onchange = this.input.onblur = () => later(this, 't', 220, () => this.typed());
+      this.pick = this.none(); this.cats = {}; this.quals = {}; this.got = {};
       this.defs = [
         { key: 'tur', label: () => S.t('Type|filter'), opts: () => [['all', S.t('All')], ['vod', S.t('Movies')], ['series', S.t('Series')], ['live', S.t('Live TV')]] },
         { key: 'kat', label: () => S.t('Category'), opts: () => [['', S.t('All')]].concat(this.names().map(n => [n, n])) },
         { key: 'min', label: () => S.t('Rating'), opts: () => [[0, S.t('All')]].concat([6, 7, 8, 9].map(n => [n, S.num(n) + '+'])) },
-        { key: 'kal', label: () => S.t('Quality'), opts: () => [['', S.t('All')]].concat(this.qvals().map(q => [q, q])) }
+        { key: 'kal', label: () => S.t('Quality'), opts: () => [['', S.t('All')]].concat(this.qvals().map(q => [q, q])) },
+        { key: 'sir', label: () => S.t('Sort'), opts: () => this.sorts() }
       ];
       this.chips = this.defs.map((d, i) => S.btn('fchip', [el('span', { class: 'lbl', text: d.label() }), el('span', { class: 'val' }), el('span', { class: 'car' })], () => this.open(i)));
       this.clear = S.btn('fclear', [el('span', { text: S.t('Clear|filter') }), el('span', { class: 'x', text: '✕' })], () => this.wipe());
       this.bar = el('div', { class: 'fbar' }, this.chips.concat(this.clear));
       this.drop = el('div', { class: 'drop' }); this.drop.hidden = true; this.openAt = -1;
-      this.note = el('p', { class: 'note' });
-      this.grid = new S.VList({ cols: 8, rowH: 37, draw: it => this.tile(it), pick: it => this.go(it), onFocus: (it, i) => { this.say(this.where(it), true); if (this.more && i >= this.grid.items.length - this.grid.cols * 4) this.grow(); } });
+      this.info = el('div', { class: 'info' });
+      this.grid = new S.VList({ cols: 8, rowH: 34.2, draw: it => this.tile(it), pick: it => this.go(it), onFocus: (it, i) => { this.about(it); if (this.more && i >= this.grid.items.length - this.grid.cols * 4) this.grow(); } });
       this.grid.el.addEventListener('focusout', e => { if (!this.grid.el.contains(e.relatedTarget)) this.tell(); });
-      this.el = el('div', { class: 'page search' }, [el('div', { class: 'askbox glass' }, [S.icon('search'), this.input]), this.bar, this.note, this.drop, this.grid.el]);
+      this.el = el('div', { class: 'page search' }, [el('div', { class: 'askbox glass' }, [S.icon('search'), this.input]), this.bar, this.info, this.drop, this.grid.el]);
       this.paint(); this.tell();
     }
-    show() { S.sky.set('live'); }
+    /* Sayfa boş durmaz: hiçbir şey yazılmadan yeni eklenenler görünür. Üst menüde hızla geçilirken liste istenmez. */
+    show() { S.sky.set('live'); if (this.last === undefined) later(this, 't', 500, () => { if (S.app.page === this) this.query(); }); }
+    none() { return { tur: 'all', kat: '', min: 0, kal: '', sir: '' }; }
+    /* '' kendiliğinden: yazı varken en iyi eşleşme, yokken yeni eklenenler. Kanalda sağlayıcının sırası geçerli. */
+    sorts() { return [['', S.t(this.words ? 'Best match' : 'Recently added')]].concat(this.words ? [['fresh', S.t('Recently added')]] : [], [['best', S.t('Highest rated')], ['year', S.t('Newest releases')], ['name', S.t('By name')]]); }
     get words() { return this.input.value.trim(); }
-    active() { return this.pick.tur !== 'all' || !!this.pick.kat || !!this.pick.min || !!this.pick.kal; }
+    active() { return Object.keys(this.pick).some(k => this.pick[k] !== this.none()[k]); }
     /* Kategori ve kalite seçenekleri bu türlerden toplanır; yazılan sözcük ayrıca kanallarda da aranır. */
     scope() { return this.pick.tur === 'all' ? ['vod', 'series'] : [this.pick.tur]; }
     kinds() { return this.pick.tur === 'all' && this.words ? ['vod', 'series', 'live'] : this.scope(); }
@@ -198,17 +189,19 @@
     /* Tür başına kategoriler ve kaliteler. Okunamayan tür saklanmaz, sonraki açılışta yeniden istenir. */
     ensure(ks) { return Promise.all(ks.map(k => this.got[k] || (this.got[k] = Promise.resolve(S.app.source).then(src => Promise.all([src.cats(k), src.quals(k)])).then(r => { this.cats[k] = r[0]; this.quals[k] = r[1]; }).catch(e => { console.warn(e); delete this.got[k]; })))); }
     paint() {
+      if (!this.words && this.pick.sir === 'fresh') this.pick.sir = ''; this.chips[2].hidden = this.chips[4].hidden = this.pick.tur === 'live'; // kanalın puanı ve yılı yok
       this.chips.forEach((c, i) => { const d = this.defs[i], v = this.pick[d.key], opts = d.opts(), hit = opts.find(o => o[0] === v); c.classList.toggle('set', v !== opts[0][0]); c.querySelector('.val').textContent = hit ? hit[1] : v; });
       this.clear.hidden = !this.active() && !this.words;
     }
 
-    /* Not satırı: sonuçta gezerken "liste › kategori", yoksa durum. */
-    say(t, where) { this.note.className = where ? 'note where' : 'note'; this.note.textContent = t || ''; this.note.hidden = !t; }
+    /* Süzgeçlerle afişler arasındaki satır: gezerken seçili yapımın tam adı ve nereden geldiği, yoksa sonuç sayısı ya da durum. */
     tell() {
-      const text = this.words;
-      if (!text && !this.active()) return this.say(S.t('If your phone is paired, text you type on its Remote page is searched here too.'));
-      if (this.grid.items.length) return this.say('');
-      this.say(this.busy ? S.t('Loading…') : this.bad ? S.t('The list could not be loaded. Press OK to try again.') : text ? S.t('No results for “{q}”.', { q: text }) : S.t('Nothing matches these filters.'));
+      const text = this.words, n = this.total || 0, say = this.busy ? S.t('Loading…') : this.bad && !n ? S.t('The list could not be loaded. Press OK to try again.') : n ? S.n(n, '{n} result', '{n} results') : this.last === undefined ? '' : text ? S.t('No results for “{q}”.', { q: text }) : S.t('Nothing matches these filters.');
+      this.info.textContent = ''; this.info.appendChild(el('span', { class: 'say', text: say })); if (!text && S.link && !this.active()) this.info.appendChild(el('span', { class: 'from', text: S.t('If your phone is paired, text you type on its Remote page is searched here too.') }));
+    }
+    about(it) {
+      const facts = [it.year, it.rating ? '★ ' + S.num(it.rating) : '', it.q, S.genres(it.genre), it.trailer ? S.t('Trailer') : ''].filter(Boolean).join(' · '), from = this.where(it);
+      this.info.textContent = ''; [el('b', { text: it.name }), facts ? el('span', { class: 'facts', text: facts }) : null, from ? el('span', { class: 'from' }, [S.icon('folder'), el('span', { text: from })]) : null].forEach(e => e && this.info.appendChild(e));
     }
     folder(it) { const l = (this.cats[it.kind] || []).filter(c => (it.cats || []).includes(c.id)); return (l.find(c => c.name === this.pick.kat) || l[0] || {}).name || ''; }
     where(it) { return [(S.app.playlist || {}).name, this.folder(it)].filter(Boolean).join('  ›  '); }
@@ -220,46 +213,50 @@
       d.opts().forEach(([val, label]) => { const on = val === cur; this.drop.appendChild(S.btn('opt' + (on ? ' on' : ''), [el('span', { text: label }), on ? S.icon('check') : null], () => this.choose(d.key, val))); });
       this.place(i); this.step(this.drop.querySelector('.opt.on') || this.drop.firstChild);
     }
-    place(i) { this.drop.style.left = (this.bar.offsetLeft + this.chips[i].offsetLeft) + 'px'; }
+    place(i) { this.info.hidden = true; this.drop.style.left = (this.bar.offsetLeft + this.chips[i].offsetLeft) + 'px'; }
     /* Uzun menü ekrana sığmaz: odaktaki seçenek hep görünür kalsın. */
     step(o) { S.focus(o); this.drop.scrollTop = o.offsetTop - (this.drop.clientHeight - o.offsetHeight) / 2; return true; }
     choose(key, val) {
       this.pick[key] = val;
-      if (key === 'tur') { if (!this.names().includes(this.pick.kat)) this.pick.kat = ''; if (!this.qvals().includes(this.pick.kal)) this.pick.kal = ''; } // yeni türde olmayan seçim kalmasın
+      if (key === 'tur') { if (!this.names().includes(this.pick.kat)) this.pick.kat = ''; if (!this.qvals().includes(this.pick.kal)) this.pick.kal = ''; if (val === 'live') { this.pick.min = 0; this.pick.sir = ''; } } // yeni türde olmayan seçim kalmasın
       this.shut(); this.query();
     }
-    shut() { this.drop.hidden = true; this.drop.textContent = ''; const c = this.chips[this.openAt]; this.openAt = -1; if (c) S.focus(c); }
-    wipe() { this.run = (this.run || 0) + 1; this.pick = { tur: 'all', kat: '', min: 0, kal: '' }; this.input.value = this.last = ''; this.busy = this.bad = this.more = false; this.grid.set([]); this.paint(); this.tell(); S.focus(this.input); }
+    shut() { this.drop.hidden = true; this.info.hidden = false; this.drop.textContent = ''; const c = this.chips[this.openAt]; this.openAt = -1; if (c) S.focus(c); }
+    wipe() { this.pick = this.none(); this.input.value = ''; this.inGrid = false; S.focus(this.input); return this.query(); }
 
     typed() { if (this.input.value !== this.last) this.query(); }
+    /* Önce listedeki adlar ve daha önce öğrenilenler (hemen), sonra Vikipedi'nin önerdiği öteki adlar (yarım saniye sonra, yazı duruldu ise).
+       Kullanıcı sonuçlara inmişse ekran değişmez. Hiçbir şey çıkmadıysa ters yöne, en son harf hatasına bakılır. */
     async query() {
-      const run = this.run = (this.run || 0) + 1, text = this.words, ks = this.kinds(); this.last = this.input.value; this.also = []; this.size = 240; this.wide = null; this.bad = this.more = false; this.paint();
-      if (!S.app.source || (!text && !this.active())) { this.busy = false; this.grid.set([]); return this.tell(); }
-      this.busy = true; this.tell(); const names = this.ensure(ks); // klasör adları sonuçları bekletmesin
-      const parts = await this.fetch(ks); if (run !== this.run) return;
-      this.busy = false; this.lay(ks, parts);
-      names.then(() => { if (run === this.run && this.grid.has()) this.say(this.where(this.grid.items[this.grid.at]), true); });
-      /* Aynı yapımın öteki dildeki adı (S.alias) internetten, sonradan gelir: yeni sonuç getiriyorsa eklenir, kullanıcı sonuçlara inmişse ekran değişmez. */
-      if (text && ks[0] !== 'live') this.wide = S.alias(text).catch(() => []).then(async also => {
-        const free = () => run === this.run && !this.grid.has(); if (!also.length || !free()) return;
-        const more = await this.fetch(ks, also), sum = l => l.reduce((n, p) => n + p.total, 0); if (free() && sum(more) > sum(parts)) { this.also = also; this.lay(ks, more); }
-      });
+      const run = this.run = (this.run || 0) + 1, text = this.words, ks = this.kinds(), on = () => run === this.run, sum = l => l.reduce((n, p) => n + p.total, 0), wait = ms => new Promise(r => setTimeout(r, ms));
+      this.last = this.input.value; this.size = 240; this.loose = this.bad = this.more = false; this.also = text ? S.aliasNow(text) : []; this.paint();
+      if (!S.app.source) { this.busy = false; this.total = 0; this.grid.set([]); return this.tell(); }
+      this.busy = true; if (!this.grid.items.length) this.tell(); const names = this.ensure(ks); // klasör adları sonuçları bekletmesin
+      let parts = await this.fetch(ks); if (!on()) return;
+      const far = text && ks[0] !== 'live', put = p => { parts = p; this.lay(ks, p); }; this.busy = !!far && !sum(parts); put(parts);
+      names.then(() => { if (on() && this.grid.has()) this.about(this.grid.items[this.grid.at]); });
+      if (!far && (!text || sum(parts))) return;
+      const free = () => on() && !this.grid.has(), more = async back => { const l = await S.alias(text, back).catch(() => []); if (!free() || !l.length) return; this.also = back ? this.also.concat(l) : l; const p = await this.fetch(ks); if (free() && sum(p)) put(p); };
+      if (far) { await wait(300); if (!on()) return; await more(); if (free() && !sum(parts)) await more(true); }
+      if (free() && !sum(parts)) { this.loose = true; const p = await this.fetch(ks); if (free()) put(p); }
+      if (on() && this.busy) { this.busy = false; this.tell(); }
     }
-    fetch(ks, also) {
-      const src = S.app.source, none = { items: [], total: 0 }, o = { min: this.pick.min, q: this.pick.kal || null, text: this.words || null, also: also || this.also, n: this.size };
+    fetch(ks) {
+      const src = S.app.source, none = { items: [], total: 0 }, o = { min: this.pick.min, q: this.pick.kal || null, text: this.words || null, also: this.also, loose: this.loose, sort: this.pick.sir || null, n: this.size };
       return Promise.all(ks.map(k => { const cats = this.catIds(k); return cats && !cats.length ? none : Promise.resolve().then(() => src.sift(k, Object.assign({ cats }, o))).catch(e => { console.warn(e); this.bad = true; return none; }); }));
     }
-    /* Film ve dizi tek sırada: adı aranan sözcükle başlayanlar, sonra yeniden eskiye. Adı tutan kanallar en üstte bir sıra, kalanı en sonda. */
+    /* Film ve dizi tek sırada, seçilen düzende. Adı yazılanla başlayan kanallar en üstte bir sıra, kalanı en sonda. */
     merge(ks, parts) {
-      if (ks[0] === 'live') { this.more = parts[0].total > parts[0].items.length; return parts[0].items; }
-      const w = S.fold(this.words).split(/[\s:.,-]+/).filter(Boolean)[0], hit = i => !!w && S.fold(i.name).startsWith(w), live = parts[2] || { items: [], total: 0 }, lead = live.items.filter(hit).slice(0, 8);
-      const all = parts[0].items.concat(parts[1] ? parts[1].items : []).map(i => [hit(i), i.added || 0, i]).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, this.size).map(x => x[2]);
+      this.total = parts.reduce((n, p) => n + p.total, 0); if (ks[0] === 'live') { this.more = parts[0].total > parts[0].items.length; return parts[0].items; }
+      const by = { match: (a, b) => b.rank - a.rank, fresh: (a, b) => (b.added || 0) - (a.added || 0), best: (a, b) => (b.rating || 0) - (a.rating || 0) || (b.added || 0) - (a.added || 0), year: (a, b) => (b.year || 0) - (a.year || 0) || (b.added || 0) - (a.added || 0), name: (a, b) => a.name.localeCompare(b.name) }[this.pick.sir || (this.words ? 'match' : 'fresh')];
+      const live = parts[2] || { items: [], total: 0 }, lead = this.pick.sir ? [] : live.items.filter(i => i.rank >= 600).slice(0, 8); let all = parts[0].items.concat(parts[1] ? parts[1].items : []).sort(by).slice(0, this.size);
+      if (this.words && !this.pick.sir) { const m = new Map(); all.forEach(i => { const k = i.kind + S.fold(i.name) + (i.year || ''); if (m.has(k)) m.get(k).push(i); else m.set(k, [i]); }); all = [].concat(...m.values()); } // 4K ve HD kopyalar yan yana
       const left = parts[0].total + (parts[1] ? parts[1].total : 0) > all.length; this.more = left || live.total > live.items.length;
       return lead.concat(all, left ? [] : live.items.filter(i => !lead.includes(i)));
     }
     lay(ks, parts) {
-      const had = this.grid.has(), live = ks[0] === 'live'; this.mixed = !live; this.grid.cols = live ? 6 : 8; this.grid.rowH = live ? 23 : 37;
-      this.grid.set(this.merge(ks, parts), 0); this.tell();
+      const had = this.grid.has(), live = ks[0] === 'live', turn = this.mixed === live; this.mixed = !live; this.grid.cols = live ? 6 : 8; this.grid.rowH = live ? 22 : 34.2;
+      const l = this.merge(ks, parts), was = this.grid.items; if (turn || l.length !== was.length || l.some((x, i) => x.id !== was[i].id)) this.grid.set(l, 0); this.tell();
       if (had && !this.grid.focus(0)) { this.inGrid = false; S.focus(this.chips[0]); } // yenilenen liste odağı düşürmesin
     }
     /* Sona yaklaşınca gerisi gelir: sıranın başı değişmediği için kartlar yerinde kalır. */
@@ -269,11 +266,15 @@
       this.grid.items = this.merge(ks, parts); this.grid.draw_();
     }
     tile(it) {
-      if (it.kind === 'live') { const c = V.channel(it, this.folder(it)); if (this.mixed) c.classList.add('tall'); return c; }
-      return V.poster(it, (it.kind === 'series' ? [it.year, S.genres(it.genre)] : [it.rating ? '★ ' + S.num(it.rating) : '', it.year]).filter(Boolean).join(it.kind === 'series' ? ', ' : '  '));
+      if (it.kind === 'live') { const c = V.channel(it); if (this.mixed) c.classList.add('tall'); return c; }
+      return V.poster(it, [it.kind === 'series' && this.pick.tur === 'all' ? S.t('Series|one') : '', it.year, it.rating ? '★ ' + S.num(it.rating) : ''].filter(Boolean).join(' · '));
     }
     go(it) { this.inGrid = true; if (it.kind === 'live') { const l = this.grid.items.filter(x => x.kind === 'live'); return S.app.play(it, l, l.indexOf(it)); } return S.app.open(it.kind === 'series' ? new V.Show(it) : new V.Film(it)); }
-    text(t) { this.input.value = t; this.input.blur(); this.query().then(() => (this.grid.items.length ? 0 : this.wide)).then(() => { if (S.app.page === this && this.input.value === t && !this.down()) S.focus(this.chips[0]); }); }
+    /* Telefondan gelen yazı: odak süzgeçte bekler, sonuçlar gelince ilk karta iner. Öteki adlar en çok 1,5 sn beklenir; bu arada kumandaya basan kullanıcı yerinden oynatılmaz. */
+    text(t) {
+      if (!this.drop.hidden) this.shut(); this.input.value = t; this.inGrid = false; const at = this.chips[0]; S.focus(at);
+      Promise.race([this.query(), new Promise(r => setTimeout(r, 1500))]).then(() => { if (S.app.page === this && !S.app.detail && this.input.value === t && this.drop.hidden && document.activeElement === at) this.down(); });
+    }
     down() { return this.grid.items.length ? (this.inGrid = this.grid.focus(0)) : false; }
     /* Filmden ya da kanaldan dönünce kaldığı kartta durur; arama kutusuna gitse TV klavyesi açılırdı. */
     enter() { return this.inGrid && this.grid.items.length ? this.grid.focus() : S.focus(this.input); }
@@ -291,7 +292,7 @@
         return false;
       }
       if (this.bar.contains(act)) {
-        const row = this.chips.concat(this.clear.hidden ? [] : this.clear), i = row.indexOf(act);
+        const row = this.chips.concat(this.clear).filter(c => !c.hidden), i = row.indexOf(act);
         if (k === 'left' || k === 'right') { const e = row[i + (k === 'left' ? -1 : 1)]; return e ? S.focus(e) : false; }
         if (k === 'up' || k === 'back') return S.focus(this.input);
         if (k === 'down') return this.down();
@@ -350,13 +351,25 @@
   };
 
   /* ================= Telefon ================= */
+  /* Eşleşmiş telefon ve bilgisayarlar: Telefon sayfasında son kullanılanlar, Ayarlar'da hepsi. */
+  const paired = () => {
+    const day = t => S.date(t, { day: 'numeric', month: 'long' }), when = t => (day(t) === day(Date.now()) ? S.hm(t) : day(t));
+    return S.link.devices.slice().sort((a, b) => a.old - b.old || b.seen - a.seen).map(d => ({ id: d.id, old: d.old, name: d.old ? S.t('Old QR link') : d.name, at: d.seen ? when(d.seen) : '', val: d.seen ? S.t('Last used: {when}', { when: when(d.seen) }) : '' }));
+  };
+  const unpair = r => {
+    const old = S.link.devices.some(d => d.old);
+    S.sure.open({ title: S.t('Remove {name}?', { name: r.name }), text: r.old ? S.t('Phones that have not switched yet will ask for a code. An iPhone shortcut will need the new address.') : old ? S.t('To use it again, a new code is needed. The old QR link stops working too.') : S.t('To use it again, a new code is needed.'), yes: S.t('Yes, remove'), icon: 'trash', run: () => S.link.unpair(r.id) });
+  };
   V.Phone = class {
     constructor() { this.el = el('div', { class: 'page phone' }); }
     show() { S.sky.set('town'); this.update(); }
     update() {
-      const was = Array.from(this.el.querySelectorAll('.f')).indexOf(document.activeElement), a = S.link.address(), site = S.link.site(), links = S.link.links.slice(0, 6), can = (i, t) => el('li', {}, [S.icon(i), el('span', { text: t })]); this.el.textContent = '';
-      this.el.appendChild(el('div', { class: 'pair glass' }, [a ? qr(a) : null, el('div', {}, [el('h1', { text: S.t('Connect a phone or computer') }), a ? el('ul', { class: 'can' }, [can('send', S.t('Send a link and it opens here')), can('user', S.t('Type your IPTV details on the phone')), can('remote', S.t('Use it as a remote, keyboard and mouse')), can('sub', S.t('Send a subtitle file to a movie'))]) : el('p', { text: S.link.problem || S.t('Getting the phone link ready…') }), el('p', { class: 'fine' }, a ? [S.t('On a computer, open this address:') + ' ', el('b', { text: site.slice(7) }), el('br'), S.t('It must be on the same network as the TV.')] : S.t('It must be on the same network as the TV.')), a ? el('div', { class: 'gos' }, [go('', 'lock', S.t('Show a code'), () => S.link.code(true))]) : null])]));
-      const box = el('div', { class: 'list glass' }, [V.head('clock', S.t('Recently sent'))]);
+      const was = Array.from(this.el.querySelectorAll('.f')).indexOf(document.activeElement), a = S.link.address(), site = S.link.site(), host = S.link.info && S.link.info.host, links = S.link.links.slice(0, 4), devs = paired(), can = (i, t) => el('li', {}, [S.icon(i), el('span', { text: t })]); this.el.textContent = '';
+      this.el.appendChild(el('div', { class: 'pair glass' }, [a ? qr(a) : null, el('div', {}, [el('h1', { text: S.t('Connect a phone or computer') }), a ? el('ul', { class: 'can' }, [can('send', S.t('Send a link and it opens here')), can('user', S.t('Type your IPTV details on the phone')), can('remote', S.t('Use it as a remote, keyboard and mouse')), can('sub', S.t('Send a subtitle file to a movie'))]) : el('p', { text: S.link.problem || S.t('Getting the phone link ready…') }), a ? el('div', { class: 'addr' }, [S.t('On a computer, open this address:'), el('b', { text: host || site.slice(7) })]) : null, el('p', { class: 'fine', text: a ? (host ? S.t('If it does not open: {address}', { address: site.slice(7) }) : S.t('It connects on the same network, with a code shown on the TV.')) : S.t('It must be on the same network as the TV.') }), a ? el('div', { class: 'gos' }, [go('', 'lock', S.t('Show a code'), () => S.link.code(true))]) : null])]));
+      const box = el('div', { class: 'list glass' }, [V.head('lock', S.t('Paired devices'))]);
+      if (!devs.length) box.appendChild(el('p', { text: S.t('No phone or computer is paired yet.') })); devs.slice(0, devs.length > 4 ? 3 : 4).forEach(d => box.appendChild(V.row('phone', d.name, d.at, () => unpair(d))));
+      if (devs.length > 4) box.appendChild(V.row('list', S.t('All paired devices'), S.num(devs.length), () => S.app.open(new V.Devices())));
+      box.appendChild(V.head('clock', S.t('Recently sent')));
       if (!links.length) box.appendChild(el('p', { text: S.t('Links you send stay here so you can open them again.') }));
       links.forEach(l => box.appendChild(V.row(l.kind === 'youtube' || l.kind === 'video' ? 'play' : l.kind === 'search' ? 'search' : 'globe', l.title || plain(l.url), clockOf(l.at), () => S.link.open(l.kind === 'search' ? l.title : l.url))));
       if (links.length) box.appendChild(V.row('trash', S.t('Clear all'), '', () => { S.link.clear(); }));
@@ -433,15 +446,9 @@
   V.Devices = class extends Pick {
     constructor() { super(S.t('Paired devices'), S.t('Press OK on a device to remove it. It can no longer reach the TV.')); this.devices = true; }
     draw(r) { return V.row(r.id ? 'phone' : 'plus', r.name, r.val); }
-    rows() {
-      const day = t => S.date(t, { day: 'numeric', month: 'long' }), when = t => (day(t) === day(Date.now()) ? S.hm(t) : day(t));
-      return S.link.devices.slice().sort((a, b) => a.old - b.old || b.seen - a.seen).map(d => ({ id: d.id, old: d.old, name: d.old ? S.t('Old QR link') : d.name, val: d.seen ? S.t('Last used: {when}', { when: when(d.seen) }) : '' })).concat({ name: S.t('Show a code for a new device') });
-    }
+    rows() { return paired().concat({ name: S.t('Show a code for a new device') }); }
     update() { const had = this.list.has(); this.list.set(this.rows(), this.list.at); if (had) this.list.focus(); }
-    pick(r) {
-      if (!r.id) return S.link.code(true); const old = S.link.devices.some(d => d.old);
-      S.sure.open({ title: S.t('Remove {name}?', { name: r.name }), text: r.old ? S.t('Phones that have not switched yet will ask for a code. An iPhone shortcut will need the new address.') : old ? S.t('To use it again, a new code is needed. The old QR link stops working too.') : S.t('To use it again, a new code is needed.'), yes: S.t('Yes, remove'), icon: 'trash', run: () => S.link.unpair(r.id) });
-    }
+    pick(r) { if (r.id) unpair(r); else S.link.code(true); }
   };
   /* ================= Dil ================= */
   V.Lang = class extends Pick {

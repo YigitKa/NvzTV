@@ -71,6 +71,25 @@
   const RAMP = [[-12, 232, 88, 78], [0, 205, 96, 72], [8, 178, 62, 66], [15, 92, 58, 66], [21, 47, 98, 66], [28, 28, 98, 64], [38, 4, 94, 64]];
   W.color = t => { let a = RAMP[0], b = a; for (const r of RAMP) { if (r[0] <= t) a = b = r; else { b = r; break; } } const k = a === b ? 0 : (t - a[0]) / (b[0] - a[0]); return 'hsl(' + [0, 1, 2].map(i => Math.round(a[i + 1] + (b[i + 1] - a[i + 1]) * k) + (i ? '%' : '')).join(',') + ')'; };
 
+  /* Ana sayfadaki hava: solda şimdi ve saatler, sağda hafta. */
+  const el = S.el, deg = n => (Math.round(n) === 0 ? 0 : Math.round(n)) + '°', pct = n => S.t('{n}%', { n });
+  W.panel = function () {
+    const d = W.data; if (!d) return [];
+    const next = W.next(26), n = d.now, today = d.days.find(x => Math.abs(x.at - Date.now()) < 12.5 * 3600e3) || d.days[0], tom = d.days[d.days.indexOf(today) + 1] || today;
+    const wet = next.slice(0, 14).find(h => h.rain >= 50), sun = [['rise', today.rise, S.t('Sunrise')], ['set', today.set, S.t('Sunset')], ['rise', tom.rise, S.t('Sunrise')]].find(x => x[1] > Date.now()) || ['rise', tom.rise, S.t('Sunrise')];
+    const fact = (icon, name, val) => el('div', { class: 'fact' }, [S.icon(icon), el('div', {}, [el('b', { text: val }), el('small', { text: name })])]);
+    const now = el('div', { class: 'now' }, [
+      el('div', { class: 'big' }, [S.wicon(n.code, n.day), el('span', { class: 'deg', text: deg(n.t) }), el('div', { class: 'say' }, [el('h1', { text: W.place }), el('p', { text: W.label(n.code) }), el('p', { class: 'range' }, [S.icon('up'), el('span', { text: deg(today.max) }), S.icon('down'), el('span', { text: deg(today.min) })])])]),
+      el('div', { class: 'factrow' }, [fact('thermo', S.t('Feels like'), deg(n.feels)), fact('wind', S.t('Wind'), S.t('{n} km/h', { n: Math.round(n.wind) })), fact('drop', S.t('Humidity'), pct(n.hum)), wet ? fact('umbrella', W.kind(wet.code) === 'snow' ? S.t('Snow expected') : S.t('Rain expected'), W.clock(wet.at)) : fact(sun[0], sun[2], W.clock(sun[1]))]),
+      el('div', { class: 'hours glass' }, next.filter((h, i) => i % 3 === 0).slice(0, 8).map((h, i) => el('div', { class: 'hour' + (i ? '' : ' first') }, [el('small', { text: i ? W.clock(h.at) : S.t('Now') }), S.wicon(i ? h.code : n.code, i ? h.day : n.day), el('b', { text: deg(i ? h.t : n.t) }), el('em', { text: h.rain >= 20 ? pct(h.rain) : '' })])))
+    ]);
+    const lo = Math.min.apply(null, d.days.map(x => x.min)), hi = Math.max.apply(null, d.days.map(x => x.max)), span = Math.max(4, hi - lo);
+    return [now, el('div', { class: 'week glass' }, d.days.map(x => {
+      const fill = el('i'); fill.style.cssText = 'left:' + (x.min - lo) / span * 100 + '%;right:' + (hi - x.max) / span * 100 + '%;background:linear-gradient(90deg,' + W.color(x.min) + ',' + W.color((x.min + x.max) / 2) + ',' + W.color(x.max) + ')';
+      return el('div', { class: 'day' + (x === today ? ' today' : '') }, [el('b', { text: x === today ? S.t('Today') : W.weekday(x.at) }), S.wicon(x.code, true), el('em', { text: x.rain >= 20 ? pct(x.rain) : '' }), el('span', { class: 'lo', text: deg(x.min) }), el('div', { class: 'span' }, fill), el('span', { class: 'hi', text: deg(x.max) })]);
+    }))];
+  };
+
   /* Hacimli hava simgeleri: ışık yukarıdan gelir, bulutun altı gölgede kalır. */
   let uid = 0;
   S.wicon = function (code, day) {

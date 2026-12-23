@@ -78,7 +78,33 @@
     /* Aynı filmin iki kopyası (farklı dosya) yan yana gösterilmez. */
     const single = l => { const had = new Set(); return l.filter(i => { const k = (i.key || (i.key = fold(i.name))) + '|' + (i.year || '') + '|' + (i.q || ''); return had.has(k) ? false : had.add(k); }); };
     const split = g => Array.from(new Set(String(g || '').split(', ').filter(Boolean).map(genre))), tags = i => i.tags || (i.tags = split(i.genre)); // "Dram", "Drama" ve "Drama & Suspense" aynı tür
-    const out = l => l.map(i => { const o = Object.assign({}, i); delete o.at; delete o.key; delete o.shut; delete o.tags; return o; });
+    /* ----- Arama -----
+       Yazılan, adın kelime başlarında aranır ve her kelime yarım olabilir: "aven" Avengers'ı bulur, Heaven'ı bulmaz. Sıra: adın tamamı, adın başı (ya da
+       yapımın öbür dildeki adı), içinde geçen, kelimeleri dağınık geçen. Eşitse Vikipedi'nin öne aldığı, puanı yüksek, çok klasörde duran ve yeni olan önce gelir.
+       Hiçbiri tutmazsa ve istenirse (loose) harf hatası hoş görülür, sonra kelimenin ortasına bakılır. */
+    const flat = s => fold(s).replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), bare = s => s.replace(/^(the|an?) (?=.)/, ''), year = new Date().getFullYear();
+    const near = (w, q) => { // w, q ile başlıyor sayılır mı? 4 harften kısa sözcükte hata hoş görülmez, 8'den uzunda iki hata olur
+      const most = q.length < 4 ? 0 : q.length < 8 ? 1 : 2; if (w[0] !== q[0]) return false; let a = [], b = Array.from({ length: q.length + 1 }, (_, i) => i), o;
+      for (let i = 1; i <= Math.min(w.length, q.length + most); i++) { o = a; a = b; b = [i]; for (let j = 1; j <= q.length; j++) { b[j] = Math.min(a[j] + 1, b[j - 1] + 1, a[j - 1] + (w[i - 1] === q[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && w[i - 1] === q[j - 2] && w[i - 2] === q[j - 1]) b[j] = Math.min(b[j], o[j - 2] + 1); } if (b[q.length] <= most) return true; }
+      return false;
+    };
+    function seek(l, m) {
+      const q = flat(m.text), ws = q.split(' '), run = q.replace(/ /g, ''), live = m.kind === 'live', kin = {}; if (!q) return l;
+      (m.also || []).forEach((t, n) => { const k = bare(flat(t)); if (k.length > 1) { const w = k.split(' ')[0]; (kin[w] = kin[w] || []).push([k, n]); } });
+      const look = i => i.look || (i.look = flat(i.name)), own = n => { // yazılanın kendisi
+        const s = bare(n); if (n === q || s === q) return 7; if (n.startsWith(q) || s.startsWith(q)) return 6; const pad = ' ' + n; if (pad.includes(' ' + q)) return 4; if (ws.length > 1 && ws.every(w => pad.includes(' ' + w))) return 3;
+        if (run.length > 3) { const p = n.split(' '); for (let x = 0; x < p.length; x++) if (p.slice(x).join('').startsWith(run)) return x ? 3 : 6; } return live && ws.every(w => n.includes(w)) ? 1 : 0;
+      };
+      const other = i => { // öbür dildeki ad: tamamı ya da serinin devamı. Tek kelimelik ad ("Love" → "Aşk") yalnızca kendisini ve "Aşk 2", "Aşk: …" biçimini tutar
+        const s = bare(look(i)); for (const [k, n] of kin[s.split(' ')[0]] || []) if (s === k || (s.startsWith(k + ' ') && (k.includes(' ') || /^(\d|[ivx]+\b)/.test(s.slice(k.length + 1)) || /^[^:–—]{1,60}[:–—]/.test(i.name) && bare(flat(i.name.split(/[:–—]/)[0])) === k))) return [n, s === k]; return null;
+      };
+      const worth = i => Math.min(8.5, i.rating || 5) + Math.min(4, i.cats.length) * .3 + (+i.year >= year - 2 ? .8 : 0), pass = f => l.filter(i => { const t = f(look(i)), o = live ? null : other(i); i.rank = t || o ? Math.max(t, o && o[0] > -1 ? 6 : 0) * 100 + worth(i) + (o ? Math.max(.5, 6 - o[0] * .2) + (o[1] ? 1 : 0) : 0) : 0; return i.rank; });
+      let r = pass(own); if (!r.length && m.loose) { r = pass(n => (ws.every(w => n.split(' ').some(x => near(x, w))) ? 2 : 0)); if (!r.length) r = pass(n => (ws.every(w => n.includes(w)) ? 1 : 0)); } return r;
+    }
+    const byRank = (a, b) => b.rank - a.rank || (b.added || 0) - (a.added || 0) || a.at - b.at;
+    /* Aynı yapımın aynı kalitedeki kopyası tek; kanalda aynı ad başka klasördeyse kalır. */
+    const once = (l, kind) => { const had = new Set(); return l.filter(i => { const k = (i.key || (i.key = fold(i.name))) + '|' + (kind === 'live' ? i.cats && i.cats[0] : i.year + '|' + (i.q || '')); return had.has(k) ? false : had.add(k); }); };
+    const out = l => l.map(i => { const o = Object.assign({}, i); delete o.at; delete o.key; delete o.look; delete o.shut; delete o.tags; return o; });
     return function (m) {
       if (m.op === 'words') { rules = m.rules.map(r => [r[0], new RegExp(r[1], 'u')]); if (m.adult) adult = new RegExp(m.adult, 'u'); kinds_.clear(); return true; }
       if (m.op === 'load') {
@@ -103,23 +129,16 @@
       if (m.op === 'get') return m.want.map(w => { const f = film(w.name || ''), n = fold(f.name), hit = (w.sid && k.items.find(i => String(i.sid) === w.sid)) || k.items.find(i => (i.key || (i.key = fold(i.name))) === n && (!f.year || !i.year || i.year === f.year)); return hit ? out([hit])[0] : null; });
       if (m.op === 'one') { const i = k.items.find(x => x.id === m.id); return i ? out([i])[0] : null; }
       if (m.op === 'like') { const own = new Set(split(m.genre)), near = i => tags(i).filter(g => own.has(g)).length; return own.size ? out(single(open).filter(i => i.id !== m.id && i.logo && i.rating >= 6 && near(i) >= Math.min(2, own.size)).map(i => { i.near = near(i) * 2 + i.rating / 2 + (m.year && i.year ? Math.max(0, 2 - Math.abs(i.year - m.year) / 4) : 0); return i; }).sort((a, b) => b.near - a.near).filter(i => fold(i.name) !== m.name)).slice(0, m.n) : []; }
-      if (m.op === 'find') { const ws = [m.q].concat(m.also || []).map(q => fold(q).split(/[\s:.,-]+/).filter(Boolean)).filter(w => w.length), w = ws[0] || ['']; return out(open.filter(i => { const n = i.key || (i.key = fold(i.name)); return ws.some(w => w.every(x => n.includes(x))); }).sort((a, b) => b.key.startsWith(w[0]) - a.key.startsWith(w[0]) || (b.added || 0) - (a.added || 0) || a.at - b.at).reduce((l, i) => { const tag = m.kind === 'live' ? i.key + '|' + (i.cats && i.cats[0]) : i.key + '|' + i.year + '|' + (i.q || ''); if (!l.had.has(tag)) { l.had.add(tag); l.push(i); } return l; }, Object.assign([], { had: new Set() })).slice(0, m.n)); }
+      if (m.op === 'find') return out(once(seek(open, { kind: m.kind, text: m.q, also: m.also, loose: true }).sort(m.q ? byRank : ORDER.fresh), m.kind).slice(0, m.n));
       /* Süzgeç ekranındaki kaliteler: yalnızca listede gerçekten bulunanlar, çoktan aza. */
       if (m.op === 'quals') { const s = {}; open.forEach(i => { if (i.q) s[i.q] = (s[i.q] || 0) + 1; }); return Object.keys(s).sort((a, b) => s[b] - s[a]); }
       /* Süzgeç: kategori + en az puan + kalite + (varsa) metin. Aynı film/dizinin aynı kalitedeki kopyası tek görünür.
          cats boş dizi ise seçilen kategori bu türde yoktur: hiçbir şey gelmez. */
       if (m.op === 'sift') {
         const cats = m.cats ? new Set(m.cats) : null;
-        const wss = [m.text].concat(m.also || []).filter(Boolean).map(t => fold(t).split(/[\s:.,-]+/).filter(Boolean)).filter(a => a.length), w0 = (wss[0] || [''])[0];
-        const l = open.filter(i => {
-          if (cats && !i.cats.some(c => cats.has(c))) return false;
-          if (m.min && !(i.rating >= m.min)) return false;
-          if (m.q && (i.q || '') !== m.q) return false;
-          if (wss.length) { const n = i.key || (i.key = fold(i.name)); if (!wss.some(ws => ws.every(x => n.includes(x)))) return false; }
-          return true;
-        }).sort(wss.length ? (a, b) => (b.key.startsWith(w0) - a.key.startsWith(w0)) || (b.added || 0) - (a.added || 0) || a.at - b.at : ORDER[m.sort] || ORDER[m.kind === 'live' ? 'panel' : 'fresh']);
-        const seen = l.reduce((acc, i) => { const tag = m.kind === 'live' ? (i.key || (i.key = fold(i.name))) + '|' + (i.cats && i.cats[0]) : (i.key || (i.key = fold(i.name))) + '|' + i.year + '|' + (i.q || ''); if (!acc.had.has(tag)) { acc.had.add(tag); acc.push(i); } return acc; }, Object.assign([], { had: new Set() }));
-        return { items: out(seen.slice(0, m.n || 240)), total: seen.length };
+        const l = open.filter(i => (!cats || i.cats.some(c => cats.has(c))) && (!m.min || i.rating >= m.min) && (!m.q || i.q === m.q)), text = !!flat(m.text);
+        const all = once((text ? seek(l, m) : l).sort(ORDER[m.sort] || (text ? byRank : ORDER[m.kind === 'live' ? 'panel' : 'fresh'])), m.kind);
+        return { items: out(all.slice(0, m.n || 240)), total: all.length };
       }
       return [];
     };
@@ -150,7 +169,7 @@
     async one(kind, id) { await this.ready(kind); const i = await this.ask({ op: 'one', kind, id }); return i ? this.fit(i) : null; }
     async find(kind, q, n, also) { await this.ready(kind); return (await this.ask({ op: 'find', kind, q, also: kind === 'live' ? [] : also || [], n: n || 60 })).map(i => this.fit(i)); }
     /* Süzgeç ekranı: kategori/puan/kalite/metin ile süz; sonuçlar logo ve adresle giydirilir. */
-    async sift(kind, o) { await this.ready(kind); const r = await this.ask({ op: 'sift', kind, cats: o.cats, min: o.min, q: o.q, text: o.text, also: kind === 'live' ? [] : o.also || [], sort: o.sort, n: o.n }); r.items = r.items.map(i => this.fit(i)); return r; }
+    async sift(kind, o) { await this.ready(kind); const r = await this.ask({ op: 'sift', kind, cats: o.cats, min: o.min, q: o.q, text: o.text, also: kind === 'live' ? [] : o.also || [], loose: o.loose, sort: o.sort, n: o.n }); r.items = r.items.map(i => this.fit(i)); return r; }
     async quals(kind) { await this.ready(kind); return this.ask({ op: 'quals', kind }); }
     /* Yerli yapım mı? Ülkeyi önce sağlayıcının film bilgisi söyler, dizide TVmaze'e sorulur; ikisi de bilmiyorsa klasörün adına bakılır. Anlaşılmazsa undefined. */
     async local(it) {
@@ -251,19 +270,31 @@
   S.plainEp = e => !e.name || bare(e.name, e.num); S.epName = (t, n) => { const s = String(t || '').trim(); return !s || bare(s, n) ? S.t('Episode {n}', { n }) : s; };
 
   /* Listede film kimi zaman yerel, kimi zaman özgün adıyla durur ("Avengers" / "Yenilmezler"). Öteki adı Vikipedi'nin dil bağlantılarından öğrenilir. */
-  const other = new Map(), pair = () => { const b = S.lang !== 'en' ? S.lang : S.tongue(S.country); return b && b !== 'en' ? [['en', b], [b, 'en']] : []; };
-  S.alias = q => {
-    const f = S.fold(q).trim(); if (f.length < 4) return Promise.resolve([]); if (other.has(f)) return other.get(f);
-    const base = t => t.replace(/\s*\([^)]*\)$/, '').trim(), key = t => S.fold(t).replace(/^the /, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), k = key(q);
-    const ask = async ([from, to]) => {
-      const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
-      try {
-        const r = await fetch('https://' + from + '.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrlimit=8&prop=langlinks&lllimit=20&lllang=' + to + '&gsrsearch=' + encodeURIComponent('intitle:' + q + ' film'), { signal: c.signal }); if (!r.ok) throw new Error(r.status);
-        const l = (((await r.json()).query || {}).pages || []).sort((a, b) => a.index - b.index); return l.filter(p => p.langlinks && p.langlinks[0] && key(base(p.title)).startsWith(k)).map(p => base(p.langlinks[0].title));
-      } finally { clearTimeout(t); }
-    };
-    const out = Promise.all(pair().map(p => ask(p).catch(() => { other.delete(f); return []; }))).then(l => l[0].concat(l[1] || []).filter((t, i, all) => key(t).length > 2 && !key(t).startsWith(k) && all.findIndex(x => key(x) === key(t)) === i).slice(0, 5));
-    other.set(f, out); if (other.size > 200) other.delete(other.keys().next().value); return out;
+  const other = new Map(), done = new Map(), pair = () => { const b = S.lang !== 'en' ? S.lang : S.tongue(S.country); return b && b !== 'en' ? [['en', b], [b, 'en']] : []; }; let rest = 0, pool = null;
+  const kinKey = t => S.fold(t).replace(/^the /, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), kinRun = t => kinKey(t).replace(/ /g, ''), kinName = t => t.replace(/\s*\([^)]*\)$/, '').trim();
+  const tidy = l => { const had = new Set(); return l.filter(t => { const k = kinKey(t); return k.length > 1 && !had.has(k) && had.add(k); }).slice(0, 160); };
+  /* Öğrenilen ad çiftleri TV'de kalır: bir kez bulunan ad sonraki aramada internet beklemeden çıkar. */
+  const known = () => pool || (pool = new Map(S.db.get('names', []).map(p => [kinRun(p[0]), p])));
+  const learn = l => { const all = known(), n = all.size; l.forEach(p => { if (p[1] && kinRun(p[0]) !== kinRun(p[1])) all.set(kinRun(p[0]), p); }); if (all.size === n) return; pool = new Map(Array.from(all).slice(-1500)); S.db.set('names', Array.from(pool.values())); };
+  /* Yazı yarımken de sonuç gelsin diye Vikipedi'nin arama kutusundaki öneriler sorulur ("aven" → The Avengers → Yenilmezler); sırası neyin arandığını da söyler.
+     Kelimeyi tam arayan "intitle" ilk harflerde hiçbir şey bulmuyordu. */
+  const lookup = (q, side) => {
+    const f = side + kinKey(q); if (other.has(f)) return other.get(f); if (Date.now() < rest || !pair()[side]) return Promise.resolve([]);
+    const [from, to] = pair()[side], c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+    const p = fetch('https://' + from + '.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&maxage=604800&smaxage=604800&redirects=1&generator=prefixsearch&gpslimit=80&prop=langlinks&lllimit=500&lllang=' + to + '&gpssearch=' + encodeURIComponent(q), { signal: c.signal })
+      .then(r => { if (!r.ok) { if (r.status === 429) rest = Date.now() + 30000; throw new Error(r.status); } return r.json(); }) // 429: çok sık soruldu, bir süre susulur
+      .then(r => ((r.query || {}).pages || []).sort((a, b) => a.index - b.index).map(p => [kinName(p.title), p.langlinks && p.langlinks[0] ? kinName(p.langlinks[0].title) : ''])).then(l => { learn(l); return l; })
+      .catch(() => { other.delete(f); return []; }).then(l => { clearTimeout(t); return l; });
+    other.set(f, p); if (other.size > 200) other.delete(other.keys().next().value); return p;
+  };
+  const both = l => [].concat(...l.map(p => [p[1], p[0]])).filter(Boolean);
+  S.aliasNow = q => { const f = kinRun(q); return f.length < 3 ? [] : done.get(f) || tidy(both(Array.from(known()).filter(p => p[0].startsWith(f)).map(p => p[1]))); };
+  /* back: ters yön (yerel ad yazılmış, listede özgün adı var). Her harfte sorulmaz: kelimenin başı sorulmuş ve ondan ad çıkmışsa yeter. */
+  S.alias = async (q, back) => {
+    const f = kinKey(q), now = S.aliasNow(q); if (f.length < 3 || !pair().length) return [];
+    if (!back && (done.has(kinRun(q)) || now.length > 15 || (now.length > 3 && Array.from(other.keys()).some(k => k[0] === '0' && f.startsWith(k.slice(1)))))) return now;
+    let l = await lookup(q, back ? 1 : 0); if (!back && l.filter(p => p[1]).length < 3) l = l.concat(await lookup(q, 1));
+    const all = tidy(both(l).concat(now)); if (l.length) { done.set(kinRun(q), all); if (done.size > 200) done.delete(done.keys().next().value); } return all; // aynı yazı hep aynı sırayı versin
   };
 
   /* ---- Ülke ---- Sağlayıcı ülkeyi adıyla ("Turkey", "Germany, USA") ya da koduyla yazar. Intl'ın bilmediği yazılışlar dil dosyalarında ("lands"). */
@@ -298,12 +329,6 @@
       return { name: name + ', ' + (topic ? S.low(nice(label)) : nice(label)), land: code };
     }
     const two = t.match(/^(.+?)\s*-\s*[A-Z ]{3,}$/); return { name: nice(two && S.topic(two[1]) ? two[1] : t) };
-  };
-
-  /* Logosu bulunmayan kanala harf rozeti: "Lider Haber" → LH, "Exxen 3" → EX3 */
-  S.mono = function (name) {
-    let w = String(name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean); if (w.length > 1) w = w.filter((x, i) => !i || !/^tv$/i.test(x)); if (w.length > 1 && /^\d+$/.test(w[0])) w = w.slice(1); const num = w.length > 1 && /^\d+$/.test(w[w.length - 1]) ? String(+w.pop()) : '', up = S.up;
-    const letters = !w.length ? '' : w.length === 1 ? (w[0].length <= 4 ? w[0] : w[0].slice(0, 2)) : w[0].charAt(0) + w[1].charAt(0); let h = 0; for (const c of w[0] || 'x') h = (h * 31 + c.charCodeAt(0)) % 360; return { t: (up(letters) + (num.length < 4 ? num : '')).slice(0, 5) || 'TV', h };
   };
 
   S.cleanEpisode = (title, series) => {

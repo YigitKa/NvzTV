@@ -53,9 +53,9 @@ TV'deki karekodu okut, ekranda çıkan 6 rakamlı kodu yaz, telefonun ikinci bir
 
 Bunlar telefon sayfasının tarayıcıda alınmış gerçek ekran görüntüleridir.
 
-**Bilgisayarda** TV'nin Telefon sayfasında yazan adresi aç. Aynı sayfa geniş ekrana yerleşir, Kumanda sekmesinde klavye kumanda olur: oklar, Tamam için Enter, Geri için Esc ya da Backspace. Bir metin kutusundayken tuşlar kutuya yazar.
+**Bilgisayarda** TV ile aynı ağdayken `http://nevzat.local:8787` adresini aç. Ağın bu adı bulamazsa TV'nin Telefon sayfasında yazan IP adresini kullan; iki adres ayrı ayrı, birer kez eşleştirilir. Karekod gerekmez: "Kodu TV'de göster"e bas, çıkan altı rakamı yaz. Geniş ekranda sayfa TV'ye benzer: filmler, diziler, kanallar ve uygulamaların raflarda durur, tıkladığın TV'de açılır. Aramak için herhangi bir yerde yazmaya başla; link yapıştır ya da altyazı dosyasını sayfaya bırak, TV'ye gitsin. Kumanda ve ayarlar yandan açılır; kumanda açıkken klavye de kumandadır: oklar, Tamam için Enter, Geri için Esc ya da Backspace.
 
-**Eşleştirme** her cihazda bir kez yapılır. Kod 3 dakika geçerlidir, beş yanlış denemeden sonra eşleştirme 10 dakika kilitlenir. TV'de Ayarlar → Eşleşmiş cihazlar hepsini listeler; oradan sildiğin cihazın erişimi o anda biter.
+**Eşleştirme** her cihazda bir kez yapılır. Kod 3 dakika geçerlidir, beş yanlış denemeden sonra eşleştirme 10 dakika kilitlenir. TV'nin Telefon sayfası eşleşmiş cihazları gösterir, Ayarlar → Eşleşmiş cihazlar hepsini listeler; sildiğin cihazın erişimi o anda biter.
 
 **1.6 ya da öncesinden güncelliyorsan** bağlı telefonlar kendiliğinden geçer. Listede bir de Eski karekod linki satırı olur: o linki bilen biri hâlâ kodsuz bağlanabilir. Bütün telefonların geçince satırı sil. Herhangi bir cihazı silince de kapanır.
 
@@ -104,6 +104,10 @@ IPTV bilgin ve izleme geçmişin TV'de durur. NvzTV'nin sunucusu, hesabı ya da 
 | [tv-logo/tv-logos](https://github.com/tv-logo/tv-logos), GitHub ve jsDelivr üzerinden | Kanal logoları | Hangi logoların göründüğü |
 | YouTube | Gönderdiğin videoların başlığı ve resmi | Video adresi |
 
+Bilgisayarda sayfa hava durumunu kendisi Open-Meteo'ya sorar, afişleri ve logoları da TV gibi listendeki adreslerden yükler. TV ona IPTV kullanıcı adını, şifreni ve yayın adreslerini hiç göndermez.
+
+TV `nevzat.local` adını yalnızca ev ağında duyurur, dışarıdaki bir sunucuya sormaz.
+
 Telefon sayfası TV'nin 8787 numaralı kapısından açılır ve yalnızca TV ekranındaki kodla eşleşmiş cihazlardan komut kabul eder. Her cihazın kendi anahtarı vardır; TV anahtarın yalnızca özetini saklar ve cihazı Ayarlar'dan sildiğinde anahtar işe yaramaz olur. Bağlantı şifresizdir (HTTP): güvenmediğin bir ağda kullanma, kapıyı internete açma.
 
 ## Kendi Tizen TV uygulamanı mı yazıyorsun?
@@ -120,6 +124,7 @@ Samsung'un belgeleri birçok şeyi deneme yanılmaya bırakıyor. Şu parçalar 
 | Kumandayla gezinme ve binlerce satırlık listeler | [`tv/js/nav.js`](tv/js/nav.js) |
 | Büyük Xtream ya da M3U listesini ayrı iş parçacığında okumak | [`tv/js/source.js`](tv/js/source.js) |
 | TV'den telefona sayfa sunmak (Node 4) | [`tv/service/index.js`](tv/service/index.js) |
+| Node 4'te, paketsiz, TV'ye ev ağında ad vermek (mDNS) | [`tv/service/mdns.js`](tv/service/mdns.js) |
 | TV'ye kumanda tuşu göndermek, TV'yi kapatmak | [`tv/service/index.js`](tv/service/index.js) içinde `Remote` |
 | Tizen Studio olmadan `.wgt` oluşturmak | [`build.js`](build.js) |
 | TV olmadan geliştirmek | [`dev/server.js`](dev/server.js), [`dev/mock-tizen.js`](dev/mock-tizen.js) |

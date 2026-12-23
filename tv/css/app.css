@@ -251,8 +251,9 @@ main .page { will-change: opacity; transition: opacity .22s; } main .page.off { 
 /* ---- Arama, telefon, ayarlar ---- */
 .askbox { position: absolute; left: 9rem; right: 9rem; top: 17rem; height: 10rem; border-radius: 5rem; display: flex; align-items: center; padding: 0 1.2rem 0 3.6rem; gap: 2rem; } .askbox .ic { width: 4.4rem; height: 4.4rem; }
 .ask { flex: 1; border: 0; outline: 0; background: none; font-size: 4rem; height: 7.8rem; border-radius: 3.9rem; padding: 0 2.4rem; } .ask::placeholder { color: rgba(255, 255, 255, .72); } .ask:focus { background: #fff; color: var(--deep); } .ask:focus::placeholder { color: #5c6a96; }
-/* Süzgeç şeridi: tür, kategori, puan, kalite. */
-.search .fbar { position: absolute; left: 9rem; right: 9rem; top: 29rem; height: 7.4rem; display: flex; align-items: center; gap: 1.6rem; }
+/* Arama sayfası: kutu, süzgeç şeridi, bilgi satırı, afişler. Bilgi satırının kendi yeri var; büyüyen afiş ona değmez. */
+.search .askbox { top: 16rem; height: 9.4rem; border-radius: 4.7rem; } .search .ask { height: 7.4rem; font-size: 3.7rem; }
+.search .fbar { position: absolute; left: 9rem; right: 9rem; top: 27rem; height: 6.6rem; display: flex; align-items: center; gap: 1.6rem; }
 .fchip { height: 7.2rem; padding: 0 2.6rem; display: flex; align-items: center; gap: 1.3rem; border-radius: 3.6rem; background: rgba(255, 255, 255, .13); font-size: 2.7rem; }
 .fchip .lbl { color: var(--soft); } .fchip .val { font-weight: 650; max-width: 30rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fchip .car { width: 0; height: 0; border-left: .9rem solid transparent; border-right: .9rem solid transparent; border-top: 1.1rem solid rgba(255, 255, 255, .8); margin-left: .3rem; }
@@ -260,19 +261,25 @@ main .page { will-change: opacity; transition: opacity .22s; } main .page.off { 
 .fchip:focus { background: #fff; color: var(--deep); } .fchip:focus .lbl { color: rgba(16, 32, 74, .7); } .fchip:focus .car { border-top-color: var(--deep); }
 .fclear { margin-left: auto; height: 7.2rem; padding: 0 2.4rem; display: flex; align-items: center; gap: 1rem; border-radius: 3.6rem; background: rgba(255, 255, 255, .1); color: var(--soft); font-size: 2.6rem; }
 .fclear:focus { background: #fff; color: var(--deep); } .fclear .x { font-size: 2.6rem; }
-.search .note { position: absolute; left: 9rem; right: 9rem; top: 36.6rem; } .search .note.where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+.search .fchip, .search .fclear { height: 6.6rem; border-radius: 3.3rem; flex: none; }
+.search .info { position: absolute; left: 9rem; right: 9rem; top: 35.2rem; height: 4.4rem; display: flex; align-items: center; gap: 2.6rem; font-size: 2.6rem; line-height: 1.3; white-space: nowrap; }
+.search .info b { flex: 0 1 auto; min-width: 0; font-size: 3rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; } .search .info .facts { display: block; flex: none; margin: 0; min-height: 0; }
+.search .info .say { flex: none; color: rgba(255, 255, 255, .86); } .search .info .from { flex: 0 1 auto; min-width: 24rem; max-width: 84rem; margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 1rem; font-size: 2.4rem; color: var(--soft); }
+.search .info .from .ic { flex: none; width: 2.6rem; height: 2.6rem; } .search .info .from span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Sekiz buçuk seçenek: yarım kalan satır, aşağıda daha olduğunu gösterir. */
-.search .drop { position: absolute; top: 37rem; width: 40rem; max-height: 60.9rem; overflow: hidden; padding: 1.4rem; z-index: 6; border-radius: 3.2rem; background: #161e4a; box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .24), 0 2rem 5rem rgba(4, 8, 36, .5); } /* opak: hafif modda bulanıklık yok, afişler yazıya karışıyordu */
+.search .drop { position: absolute; top: 34.8rem; width: 40rem; max-height: 60.9rem; overflow: hidden; padding: 1.4rem; z-index: 6; border-radius: 3.2rem; background: #161e4a; box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .24), 0 2rem 5rem rgba(4, 8, 36, .5); } /* opak: hafif modda bulanıklık yok, afişler yazıya karışıyordu */
 .search .drop .opt > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search .drop .opt { height: 7rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 0 2.4rem; border-radius: 2rem; font-size: 2.9rem; color: var(--soft); }
 .search .drop .opt.on { color: #fff; } .search .drop .opt.dim { color: rgba(255, 255, 255, .6); } .search .drop .opt:focus { background: #fff; color: var(--deep); }
 .search .drop .opt .ic { width: 2.6rem; height: 2.6rem; flex: none; }
-.search .vlist { position: absolute; left: 7.6rem; right: 7.6rem; top: 39.8rem; bottom: 0; } .search .vlist .track { top: 1rem; }
-.search .vlist .poster { margin: 0 1.3rem; --h: 26rem; } .search .vlist .cap { margin-top: 1.1rem; font-size: 2.3rem; } .search .vlist .poster .face b { font-size: 2.3rem; }
+.search .vlist { position: absolute; left: 7.6rem; right: 7.6rem; top: 40.2rem; bottom: 0; border-radius: 0; } .search .vlist .track { top: 2rem; }
+.search .vlist .poster { margin: 0 1.3rem; --h: 26rem; } .search .vlist .cap { margin-top: 1.8rem; font-size: 2.3rem; } .search .vlist .poster .face b { font-size: 2.3rem; }
+/* Dar afişte fragman yalnızca simge: yazısı film adının üstüne biniyordu, bilgi satırında yazıyor. */
+.search .clip { left: 1.2rem; top: 1.2rem; bottom: auto; padding: .7rem; } .search .clip span:last-child { display: none; }
 .search .vlist .chan { margin: 0 1.3rem; } .search .vlist .chan.tall .face { height: 26rem; padding: 2rem; }
 .pair, .need { display: flex; align-items: center; gap: 5rem; padding: 4rem; } .pair canvas, .need canvas { width: 36rem; height: 36rem; border-radius: 2.4rem; flex: none; image-rendering: pixelated; }
 .pair h1, .need h1 { font-size: 5.6rem; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; margin-bottom: 1.6rem; } .pair p, .need p { color: rgba(255, 255, 255, .92); margin-bottom: 1.4rem; }
-.pair .fine { font-size: 2.4rem; margin: 2rem 0 0; } .can, .steps { list-style: none; margin: 0; padding: 0; } .can li, .steps li { display: flex; align-items: center; gap: 1.8rem; padding: .9rem 0; line-height: 1.25; } .can .ic, .steps .ic { width: 3.6rem; height: 3.6rem; } .steps li > i { display: none; }
+.pair .fine { font-size: 2.4rem; margin: .8rem 0 0; } .pair .addr { margin-top: 1.8rem; font-size: 2.6rem; } .pair .addr b { display: block; margin-top: .4rem; font-size: 4.4rem; line-height: 1.15; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; } .can, .steps { list-style: none; margin: 0; padding: 0; } .can li, .steps li { display: flex; align-items: center; gap: 1.8rem; padding: .9rem 0; line-height: 1.25; } .can .ic, .steps .ic { width: 3.6rem; height: 3.6rem; } .steps li > i { display: none; }
 .phone .pair { position: absolute; left: 9rem; top: 20rem; width: 102rem; min-height: 50rem; } .phone .pair .gos { margin-top: 2.6rem; } .need { position: absolute; left: 9rem; top: 22rem; width: 142rem; }
 .web .pair { position: absolute; left: 9rem; top: 20rem; width: 98rem; height: 50rem; } .web .pair .gos { margin-top: 3rem; flex-direction: column; align-items: flex-start; } .web .list { position: absolute; left: 111rem; right: 9rem; top: 20rem; } .web .askbox { top: 74rem; right: 87rem; left: 9rem; width: 98rem; }
 .mini { display: flex; align-items: center; gap: 2.4rem; margin: 0 2rem 1.6rem; } .mini canvas { width: 15.4rem; height: 15.4rem; border-radius: 1.6rem; flex: none; } .mini b { font-size: 3rem; } .list .mini p { margin: .6rem 0 0; }

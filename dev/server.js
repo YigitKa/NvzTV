@@ -28,7 +28,7 @@ async function dress(q, d) {
 function handler(req, res, p) {
   if (p === '/fake/player_api.php') { const q = url.parse(req.url, true).query; dress(q, fakeIptv(q, 'http://' + req.headers.host)).catch(e => { console.error(e); return []; }).then(d => send(res, 'application/json', JSON.stringify(d))); return true; }
   if (p.startsWith('/fake/') && p.endsWith('.svg')) return send(res, TYPES['.svg'], svg(p));
-  if (p === '/dev/test.mp4') {
+  if (p === '/dev/test.mp4' || /^\/fake\/movie\/.*\.mp4$/.test(p)) { // film adresinden dizin de okunabilsin (anahtar kareler)
     const f = path.join(__dirname, 'media', 'test.mp4'), size = fs.statSync(f).size, m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
     const a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : size - 1;
     res.writeHead(m ? 206 : 200, Object.assign({ 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1 }, m ? { 'Content-Range': `bytes ${a}-${b}/${size}` } : {}));

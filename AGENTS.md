@@ -28,7 +28,9 @@ Run all of them except `dev` before calling a change finished.
 | `tv/js/weather.js`, `sky.js` | Weather and the background |
 | `tv/js/splash.js`, `cat.js` | Nevzat, the cat |
 | `tv/service/index.js` | Background service: phone page, pairing, links, remote, sleep timer |
+| `tv/service/mdns.js` | Answers to `nevzat.local` on the home network |
 | `phone/index.html` | The phone page |
+| `tv/web/` | The same page on a computer screen (900 px and wider), in the TV's design. Loaded only there, never by the TV or a phone |
 | `lang/*.json` | Translations and the words providers use |
 | `dev/mock-tizen.js`, `dev/fakes.js` | A pretend TV and IPTV server for the computer |
 

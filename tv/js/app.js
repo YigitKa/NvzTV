@@ -36,6 +36,7 @@
       });
       on('links', d => { this.links = d; S.app.changed(); });
       on('code', d => S.code.set(d));
+      on('host', d => { if (this.info) this.info.host = d; S.app.changed(); });
       on('devices', d => { this.devices = d.list; if (S.app.detail && S.app.detail.devices) S.app.detail.update(); S.app.changed(); if (d.fresh) S.toast(S.t('{name} is paired.', { name: d.fresh }), 6000); });
       on('playlist', d => { S.app.setPlaylist(d, true); S.toast(S.t('IPTV list added: {name}', { name: d.name })); });
       on('place', d => { this.due = null; S.weather.move(d); const v = S.app.detail; if (v && v.city) S.app.close(); S.app.changed(); S.toast(S.t('The weather is now for {place}.', { place: d.name })); });
@@ -46,7 +47,10 @@
       on('sleep-soon', () => S.toast(S.t('The TV turns off within a minute. To cancel, open Power in the top menu.'), 15000));
       on('text', d => S.app.text(d.text));
       on('ask', d => S.desk.answer(d)); // telefondaki film ve dizi listesi
-      on('cmd', d => { if (S.player.active) { if (d.cmd === 'sub') S.player.setSub(d.id); if (d.cmd === 'audio') S.player.setAudio(d.id); S.player.refreshBar(); } });
+      on('cmd', d => {
+        const P = S.player; if (!P.active) return; if (d.cmd === 'close') return P.close();
+        if (d.cmd === 'sub') P.setSub(d.id); if (d.cmd === 'audio') P.setAudio(d.id); if (d.cmd === 'toggle') P.toggle(); if (d.cmd === 'seek' && isFinite(d.by)) P.seek(+d.by); if (d.cmd === 'goto' && isFinite(d.ms)) P.seek(+d.ms - P.pos); P.refreshBar();
+      });
     },
     /* Servise ulaşılamazsa bir sonraki bağlantıda yeniden denenir; yoksa servisteki eski şehir geri gelirdi. */
     savePlace(p) { this.due = p; this.post('/ui/place', p).then(() => { if (this.due === p) this.due = null; }).catch(() => {}); },

@@ -5,7 +5,7 @@
   "license": "MIT",
   "keywords": ["tizen", "samsung-tv", "smart-tv", "tizen-tv", "launcher", "home-screen", "iptv-player", "xtream", "m3u", "avplay"],
   "engines": { "node": ">=22.2" },
-  "version": "1.6.1",
+  "version": "1.7.0",
   "type": "commonjs",
   "scripts": {
     "dev": "node dev/server.js",

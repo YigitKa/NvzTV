@@ -99,5 +99,5 @@
     /* Film ya da link açılırsa beklemeden çekil. */
     end() { if (!this.on) return; this.on = false; this.reveal(); this.el.remove(); S.cat.adopt(this.scene); this.scene = this.el = null; if (this.done) this.done(); }
   };
-  splash.show();
+  if (!window.SAYFA) splash.show(); // bilgisayardaki sayfa yalnızca modeli kullanır
 })();

@@ -150,6 +150,11 @@ test('başka siteler ekran kanalını okuyamaz', async t => {
   assert.equal((await fetch(d.base + '/ui/state', { method: 'POST', headers: { origin: 'https://kotu.site' }, body: '{}' })).status, 403);
 });
 
+test('adını TV’nin adresine çeviren site ekran kanalını okuyamaz, kod açtıramaz; ev içi adresler çalışır', async t => {
+  const d = await dev(t), ask = (method, path, host) => new Promise((ok, no) => { const q = http.request({ agent: false, host: '127.0.0.1', port: d.service.port, method, path, headers: { host, origin: 'http://' + host, 'content-type': 'application/json' } }, r => { ok(r.statusCode); r.destroy(); }); q.on('error', no); q.end(method === 'POST' ? '{}' : undefined); });
+  for (const h of ['kotu.site:8787', 'kotu.site', '192.168.1.5.kotu.site:8787', 'local.kotu.site']) { assert.equal(await ask('GET', '/ui/events', h), 403, h); assert.equal(await ask('POST', '/ui/state', h), 403, h); assert.equal(await ask('POST', '/pair/code', h), 403, h); }
+  for (const h of ['127.0.0.1:8787', '192.168.1.5:8787', 'localhost:8787', 'tv.local:8787', '[::1]:8787']) { assert.equal(await ask('GET', '/ui/events', h), 200, h); assert.equal(await ask('POST', '/pair/code', h), 200, h); }
+});
 test('YouTube linki TV’nin YouTube uygulamasına gider', async t => {
   const d = await dev(t);
   const r = await d.post('/send', { u: 'https://youtu.be/dQw4w9WgXcQ?t=30' });
@@ -305,6 +310,47 @@ test('telefondan açılan uygulama kullanım sırasına girer, telefon simgesi s
   const d = await dev(t); await new Promise(f => d.service.launch('3201907018807', f));
   const r = await d.post('/ui/state', { visible: true }), j = r.json ? await r.json() : r; assert.ok(j.used['3201907018807'] > 0);
   const i = await fetch(d.base + '/icon.png'); assert.equal(i.status, 200); assert.equal(i.headers.get('content-type'), 'image/png');
+});
+test('bilgisayar sayfasının dosyaları: yalnızca listedekiler verilir, içinde anahtar ve hesap yok', async t => {
+  const d = await dev(t); d.service.setPlaylist(makePlaylist({ server: 'http://s.com', user: 'ali', pass: 'parola-7x' }));
+  for (const [f, type] of [['genis.js', /javascript/], ['genis.css', /css/], ['latin.woff2', /woff2/], ['sky.js', /javascript/], ['cat.js', /javascript/]]) {
+    const r = await fetch(d.base + '/web/' + f + '?v=1'), s = await r.text(); assert.equal(r.status, 200, f); assert.match(r.headers.get('content-type'), type); assert.match(r.headers.get('cache-control'), /max-age/); assert.ok(!s.includes(d.k) && !s.includes('parola-7x'), f);
+  }
+  assert.equal((await fetch(d.base + '/web/genis.js')).headers.get('cache-control'), 'no-cache');
+  for (const f of ['', 'index.js', 'app.js', 'constructor', '__proto__', '..%2fservice%2findex.js', '%2e%2e/config.xml']) { const r = await fetch(d.base + '/web/' + f); assert.notEqual(r.status, 200, f); }
+});
+test('bilgisayardan uygulama açma: listede olan açılır, olmayan ve anahtarsız istek açılmaz', async t => {
+  const d = await dev(t); await d.post('/ui/apps', { apps: APPS }); d.tv.calls.length = 0;
+  assert.equal((await d.post('/api/app', { id: 'org.kotu.uygulama' })).ok, false); assert.equal((await fetch(d.base + '/api/app', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: APPS[0].id }) }).then(r => r.json())).code, 'key'); assert.equal(d.tv.calls.length, 0);
+  const r = await d.post('/api/app', { id: APPS[0].id }); assert.equal(r.message, 'Opening Netflix.'); assert.equal(d.tv.calls.pop().path, '/api/v2/applications/' + APPS[0].id);
+});
+test('durum: çalanın yaşı, NvzTV’nin açık olduğu ve uygulama adları gelir; cihaz adları ve hesap gelmez', async t => {
+  const d = await dev(t), al = () => d.get('/api/state?k=' + d.k); await d.post('/ui/apps', { apps: APPS }); d.service.setPlaylist(makePlaylist({ server: 'http://s.com', user: 'ali', pass: 'gizli' })); let r = await al(); assert.equal(r.open, false); assert.equal(r.playing, null); assert.deepEqual(r.apps, APPS);
+  const u = await ui(d); await d.post('/ui/state', { visible: true, playing: { title: 'Film', pos: 1000, dur: 9000, paused: false } }); await soon(); r = await al(); assert.equal(r.open, true); assert.equal(r.playing.pos, 1000); assert.ok(r.playing.age >= 50 && r.playing.age < 5000, String(r.playing.age));
+  assert.ok(!/Deneme|gizli|"ali"/.test(JSON.stringify(r))); u.close();
+});
+/* Ağ yerine geçer: gönderilen her paket öteki soketlere ulaşır. */
+const { Mdns, parse, ask: askName, answer } = require('../tv/service/mdns.js');
+function lan() {
+  const all = [], sent = [];
+  return { all, sent, add(ip, opts) {
+    const s = Object.assign(new (require('events'))(), { ip, joined: [], bind(p, f) { if (opts && opts.fail) return setImmediate(() => s.emit('error', new Error('dolu'))); all.push(s); setImmediate(f); }, addMembership(g, i) { s.joined.push(i); }, setMulticastTTL() {}, close() { all.splice(all.indexOf(s), 1); }, send(b, o, n, port, host) { sent.push({ ip, port, host, m: parse(b) }); all.filter(x => host === '224.0.0.251' || x.ip === host).forEach(x => setImmediate(() => x.emit('message', b, { address: ip, port: 5353 }))); } }); return s;
+  } };
+}
+const tvName = (net, ip, t, opts) => { const names = [], m = new Mdns({ ips: () => [ip], socket: () => net.add(ip, opts), change: n => names.push(n), wait: 25 }); m.names = names; m.start(); t.after(() => m.stop()); return m; };
+const claimed = () => new Promise(f => setTimeout(f, 200));
+test('ad: TV ev ağında nevzat.local diye bulunur; IPv6 sorana da beklemesin diye yanıt verilir; başka ad ve bozuk paket yanıtsız kalır', async t => {
+  const net = lan(), tv = tvName(net, '10.0.0.5', t); await claimed(); assert.deepEqual(tv.names, ['nevzat.local']); net.sent.length = 0;
+  tv.heard(askName('nevzat.local'), { address: '10.0.0.9', port: 5353 }); assert.deepEqual(net.sent[0].m.hosts, [{ name: 'nevzat.local', ip: '10.0.0.5' }]); assert.equal(net.sent[0].host, '224.0.0.251');
+  const six = askName('NEVZAT.local'); six[six.length - 3] = 28; tv.heard(six, { address: '10.0.0.9', port: 5353 }); assert.equal(net.sent.length, 2);
+  tv.heard(askName('nevzat.local'), { address: '10.0.0.9', port: 40000 }); assert.deepEqual([net.sent[2].host, net.sent[2].port, net.sent[2].m.asks.length], ['10.0.0.9', 40000, 1]);
+  tv.heard(askName('yazici.local'), { address: '10.0.0.9', port: 5353 }); tv.heard(answer('nevzat.local', '10.0.0.7'), { address: '10.0.0.7', port: 5353 }); assert.equal(net.sent.length, 3); assert.equal(tv.name, 'nevzat.local');
+  for (const bad of [[0], [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 192, 12], [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 40, 65]]) { assert.throws(() => parse(Buffer.from(bad))); net.all[0].emit('message', Buffer.from(bad), { address: '10.0.0.9', port: 5353 }); }
+});
+test('ad: evde ikinci bir TV varsa nevzat-2.local olur; kapı kapalıysa ad çıkmaz, servis çalışır', async t => {
+  const net = lan(), a = tvName(net, '10.0.0.5', t); await claimed(); const b = tvName(net, '10.0.0.6', t); await claimed(); assert.equal(a.name, 'nevzat.local'); assert.equal(b.name, 'nevzat-2.local');
+  const c = tvName(lan(), '10.0.0.7', t, { fail: true }); await claimed(); assert.equal(c.name, ''); assert.equal(c.socket, null);
+  const d = await dev(t, { mdns: () => lan().add('10.0.0.8') }); const u = await ui(d); assert.equal(u.last('hello').host, ''); await new Promise(r => setTimeout(r, 900)); assert.equal(u.last('host'), 'nevzat.local:' + d.service.port); u.close();
 });
 test('Home tuşu: uygulamadan NvzTV’ye dönerken araya girmez', () => {
   const h = homeKey(); h.k.expect(); h.away(330, 'app'); h.go(20); h.away(200, 'none'); assert.equal(h.opened, 0);

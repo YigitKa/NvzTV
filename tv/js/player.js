@@ -68,6 +68,7 @@
       this.live = item.kind === 'live'; this.waiting(S.t('Opening…')); this.text('');
       this.off(); this.finding = false;
       if (this.own && this.own.from !== url.split('#')[0]) this.dropOwn();
+      if (!this.own) this.keys = null;
       if (this.names && this.names.url !== url) this.names = null;
       if (this.live || !/\.mkv(\?|$)/i.test(url) || S.db.get('noPeek', []).includes(host) || (this.names && this.names.url === url)) return this.start(run, url);
       this.names = { url, subs: [], audios: [] }; this.peeked = host;
@@ -91,6 +92,7 @@
         this.rect();
         // Kanal 4 sn'lik görüntü birikince başlar: açılır açılmaz takılmıyor (TV'de ölçüldü; ayarsızken açıldıktan sonra 1-3 sn daha bekliyordu).
         if (this.live) quiet(() => { a.setBufferingParam('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4); a.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 8); });
+        else quiet(() => a.setBufferingParam('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4)); // en azı bu; atladıktan sonraki dolmayı 1,2 sn'den 0,4 sn'ye indiriyor (TV'de ölçüldü)
         a.setDisplayMethod(this.method());
         this.guard(run); a.prepareAsync(mine(() => this.ready()), mine(e => this.error(String((e && e.name) || e))));
       } catch (e) { this.error(String(e.name || e)); }
@@ -115,18 +117,21 @@
       };
       if (from > 0 && from < this.dur) {
         const run = this.run, then = () => { if (run === this.run) go(); };
-        try { a.seekTo(from, then, then); } catch (e) { go(); }
+        const jump = () => { if (run !== this.run) return; const k = S.keyBefore(this.own && this.own.keys || this.keys, from); try { a.seekTo(k === null ? from : Math.max(0, k - 150), then, then); } catch (e) { go(); } };
+        // Dizin okunmadan gidilirse TV 36 sn donuyor (ölçüldü). Okunması en çok 6 sn beklenir.
+        this.readOwn(run); if (this.own && !this.own.keys) Promise.race([this.own.known, new Promise(r => setTimeout(r, 6000))]).then(jump); else jump();
       } else go();
     },
 
     /* MP4 içindeki altyazıları TV yerine dosyadan okuruz (bkz. subs.js). Bulunamazsa TV'nin kendi listesi kalır. */
     isOwn() { return !this.live && /\.(mp4|m4v|mov)(\?|$)/i.test(this.item.urls[this.urlAt] || ''); },
     async readOwn(run) {
-      if (!this.isOwn() || this.own) return;
+      if (!this.isOwn() || this.own || this.looked === run) return; this.looked = run;
       const m = new S.Mp4Subs(this.item.urls[this.urlAt]); this.own = m; this.finding = true; this.redrawSheet();
       const list = await m.open().catch(e => { console.warn('MP4 altyazı', e.message); return []; });
       if (run !== this.run || this.own !== m) return m.stop();
-      this.finding = false; if (!list.length) this.dropOwn();
+      this.finding = false; this.keys = m.keys || null; if (!list.length) this.dropOwn();
+      if (!this.started) return; // izler oynatma başlayınca okunur (bkz. ready)
       this.readTracks(); this.autoSub(); this.report(); this.redrawSheet(); this.refreshBar();
     },
     dropOwn() { if (this.own) this.own.stop(); this.own = null; },
@@ -216,7 +221,7 @@
     tick(ms) {
       if (this.filling && !this.seeking && ms > this.pos + 200) { this.filling = false; this.applyTracks(); }
       this.pos = ms;
-      if (!this.live && Math.abs(ms - (this.savedAt || 0)) > 10000) { this.savedAt = ms; this.save(); }
+      if (!this.live && Math.abs(ms - (this.savedAt || 0)) > 10000) { this.savedAt = ms; this.save(); this.report(); }
       this.refreshTime();
     },
     save() {
@@ -299,8 +304,11 @@
       if (!this.started) return;
       const pause = force === undefined ? !this.paused : force;
       try { pause ? av().pause() : av().play(); this.paused = pause; } catch (e) { return; }
-      this.flash(pause ? 'pause' : 'play'); this.save(); this.showBar(true);
+      this.flash(pause ? 'pause' : 'play'); this.save(); this.report(); this.showBar(true);
     },
+    /* TV yalnızca anahtar kareden başlıyor ve hedeften SONRAKİNE gidiyor: aralık 10 sn olan filmde +10 tuşu 16 sn ileri, −10 ise 2 sn geri götürüyordu
+       (TV'de ölçüldü). Yerleri biliniyorsa doğrudan onlardan birine gidilir; 0,15 sn öncesi istenir ki yuvarlama bir sonrakine kaydırmasın. */
+    goal() { return S.keyNear(this.keys, this.pos, this.seekTo); },
     seek(delta) {
       if (this.live || !this.dur || !this.started) return;
       if (this.seekTo === null || this.seekTo === undefined) this.seekTo = this.pos;
@@ -310,11 +318,11 @@
       this.seekTimer = setTimeout(() => this.commitSeek(), 550);
     },
     commitSeek() {
-      const to = this.seekTo, run = this.run;
-      if (to === null) return;
+      if (this.seekTo === null) return;
+      const to = this.seekTo = this.goal(), run = this.run;
       this.seeking = true;
-      const done = () => { if (run === this.run) { this.seeking = false; this.applyTracks(); this.pos = to; this.seekTo = null; this.text(''); this.refreshTime(); } };
-      try { av().seekTo(Math.round(to), done, done); } catch (e) { done(); }
+      const done = () => { if (run === this.run) { this.seeking = false; this.applyTracks(); this.pos = to; this.seekTo = null; this.text(''); this.refreshTime(); this.report(); } };
+      try { av().seekTo(Math.max(0, Math.round(to) - (this.keys ? 150 : 0)), done, done); } catch (e) { done(); }
     },
     async epg() {
       const item = this.item, src = S.app.source;
@@ -366,7 +374,7 @@
     },
     refreshTime() {
       const bar = this.ui && this.ui.bar; if (!bar) return;
-      const seek = this.seekTo !== null && this.seekTo !== undefined, at = seek ? this.seekTo : this.pos, now = this.live && this.guide && this.guide[0], i = bar.querySelector('.line i'); if (!i) return;
+      const seek = this.seekTo !== null && this.seekTo !== undefined, at = seek ? this.goal() : this.pos, now = this.live && this.guide && this.guide[0], i = bar.querySelector('.line i'); if (!i) return;
       const part = now ? (Date.now() - now.start) / (now.end - now.start) : this.dur ? at / this.dur : 0;
       i.style.width = Math.max(0, Math.min(1, part)) * 100 + '%';
       if (this.live) return;
@@ -421,7 +429,7 @@
     },
 
     report() {
-      S.link.state(this.active && this.started ? { title: this.item.title || this.item.name, live: this.live, sub: this.sub, audio: this.audio, subs: this.subList().map(t => ({ id: t.id, label: t.label })), audios: this.audios.map(t => ({ id: t.id, label: t.label })) } : null);
+      S.link.state(this.active && this.started ? { title: this.item.title || this.item.name, live: this.live, pic: S.desk.face(this.item), pos: Math.round(this.pos) || 0, dur: this.live ? 0 : Math.round(this.dur) || 0, paused: !!this.paused, sub: this.sub, audio: this.audio, subs: this.subList().map(t => ({ id: t.id, label: t.label })), audios: this.audios.map(t => ({ id: t.id, label: t.label })) } : null);
     },
 
     key(k) {

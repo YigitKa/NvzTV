@@ -26,6 +26,7 @@ Things we learned while building NvzTV that Samsung's documentation does not say
 
 - `setDisplayRect` rejects negative values with `InvalidValuesError`, and `setVideoRoi` is for signage screens only. So there is no way to zoom in and crop the picture; `PLAYER_DISPLAY_MODE_FULL_SCREEN` fills the screen, and black bars that are part of the video stay.
 - `seekTo` during playback throws the buffer away. On a 4K HEVC MP4 the call itself blocked the page for 5 to 7 seconds, then 1 more second of buffering, although the server answered a range request in 0.25 seconds. `jumpForward` and `jumpBackward` block just as long. `PLAYER_BUFFER_FOR_RESUME` at 4 seconds only shortens the last part, by about 1 second.
+- `seekTo` lands on the first key frame *after* the target, and the page stays blocked until it gets there. With key frames 10.2 seconds apart, +10 moved 17 seconds, -10 moved less than 2, and the call blocked the page for 37 to 45 seconds on a slow evening. Asking for a point 150 ms before a key frame blocked it for about 1 second. The exact key frame time is not safe: rounding can push it to the next one. We read the key frame times from the MP4 index (`stss`, `stts`), which takes 0.2 to 0.7 seconds on the TV, and do the same before resuming a film: 40 seconds became 7. A plain `<video>` element had no such block in the same file.
 - Calling `setSelectTrack` while the buffer is filling locked the TV for 34 seconds. Wait until playback has started.
 - `stop()` and `close()` block the page for 100 to 400 ms, and rarely for 5 seconds. Do not call them in the key handler. `pause()` takes 2 ms.
 - `onstreamcompleted` does not arrive for some MP4 files: the state stays `PLAYING` on the last frame. Work out the end from the duration as well.
@@ -60,6 +61,7 @@ The page is painted by a slow processor. What a computer does in 1 ms can take 1
 
 - It runs on Node 4.4.3: no `async`, no spread in objects, no default parameters. [`dev/node4-check.js`](../dev/node4-check.js) runs the service on Node 4.
 - It can open an HTTP port, which is how the phone page works without a server elsewhere.
+- UDP multicast works too: the service can join 224.0.0.251:5353 next to the TV's own responder and answer for a `.local` name. Port 80 is refused with `EACCES`, so the address keeps its port number.
 - YouTube's cast interface (DIAL) answers 401 to requests from inside the TV. Launch the app with the video address instead.
 - Turning the TV off from an app with `webapis.remotepower` is not allowed. The TV's own remote-control connection accepts `KEY_POWER` after the person confirms it once on the TV.
 

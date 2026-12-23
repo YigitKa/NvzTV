@@ -86,8 +86,28 @@
   };
   S.mp4Text = b => { const n = Math.min(u16(b, 0), b.length - 2), t = b.subarray(2, 2 + n), wide = n > 1 && ((t[0] === 0xFE && t[1] === 0xFF) || (t[0] === 0xFF && t[1] === 0xFE)); return S.cleanSub(new TextDecoder(wide ? (t[0] === 0xFE ? 'utf-16be' : 'utf-16le') : 'utf-8').decode(t).replace(/^\uFEFF/, '')); };
 
+  /* Görüntünün anahtar kareleri, ms. Oynatıcı yalnızca bunlardan başlayabiliyor (bkz. player.js goal). */
+  S.mp4Keys = function (md, tt, ss) {
+    const ts = u32(md, md[0] ? 20 : 12) || 1000, runs = u32(tt, 4), out = []; let i = 0, first = 1, time = 0;
+    for (let k = 0, n = u32(ss, 4); k < n; k++) {
+      const s = u32(ss, 8 + k * 4); let c;
+      while (i < runs && s >= first + (c = u32(tt, 8 + i * 8))) { time += c * u32(tt, 12 + i * 8); first += c; i++; }
+      if (i < runs) out.push(Math.round((time + (s - first) * u32(tt, 12 + i * 8)) / ts * 1000));
+    }
+    return out;
+  };
+  /* Basılan yöndeki, istenen yere en yakın anahtar kare. Yarım adımdan (en çok 3 sn) yakındakiler sayılmaz: tuş her zaman gözle görülür bir yere götürür. */
+  S.keyNear = function (keys, from, to) {
+    const back = to < from, step = Math.min(3000, Math.abs(to - from) / 2); let best = null;
+    for (const k of keys || []) if ((back ? k <= from - step : k >= from + step) && (best === null || Math.abs(k - to) < Math.abs(best - to))) best = k;
+    return best === null ? to : best;
+  };
+
+  /* Kaldığı yerden devam için: o andaki ya da hemen önceki anahtar kare. */
+  S.keyBefore = (keys, at) => { let k = null; for (const x of keys || []) if (x <= at) k = x; return k; };
+
   S.Mp4Subs = class {
-    constructor(url) { this.url = this.from = url.split('#')[0]; this.tracks = []; this.lines = []; this.cues = []; this.run = 0; this.miss = 0; this.rest = 0; this.off = false; }
+    constructor(url) { this.url = this.from = url.split('#')[0]; this.tracks = []; this.lines = []; this.cues = []; this.run = 0; this.miss = 0; this.rest = 0; this.off = false; this.known = new Promise(r => { this.tell = r; }); }
     async bytes(at, n, ms) {
       const stop = this.stopper = new AbortController(), t = setTimeout(() => stop.abort(), ms || 9000);
       try {
@@ -103,8 +123,19 @@
       if (at + n > this.size) throw new Error('dosya kısa');
       const b = await this.bytes(at, Math.max(n, min || 0), 15000); this.win = { at, b }; return b.subarray(0, n);
     }
-    /* Görüntü ve ses tabloları (birkaç MB) atlanır, yalnızca yazı izleri okunur. */
-    async open() {
+    /* Görüntü izinden yalnızca üç küçük tablo okunur; kare boyları (birkaç MB) atlanır. */
+    async sync(x, read) {
+      const got = {}, walk = async (p, end) => {
+        while (p + 16 < end && !this.off && !(got.mdhd && got.stts && got.stss)) {
+          const k = await read(p), n = k.end - k.at; p = k.end;
+          if (/^(mdia|minf|stbl)$/.test(k.t)) await walk(k.at, k.end); else if (/^(mdhd|stts|stss)$/.test(k.t) && n < 1e6) got[k.t] = (await this.part(k.at, n, 4096)).slice();
+        }
+      };
+      await walk(x.at, x.end); return got.mdhd && got.stts && got.stss ? S.mp4Keys(got.mdhd, got.stts, got.stss) : null;
+    }
+    /* Ses tabloları atlanır; yazı izleri bütün, görüntü izi yalnızca anahtar kareleri için okunur. */
+    async open() { try { return await this.scan(); } finally { this.tell(); } } // known: anahtar kareler okundu ya da okunamayacağı belli oldu
+    async scan() {
       const out = [], read = async p => { const h = await this.part(p, 16, 4096); let n = u32(h, 0), k = 8; if (n === 1) { n = u64(h, 8); k = 16; } else if (!n) n = this.size - p; if (n < k) throw new Error('bozuk'); return { t: four(h, 4), at: p + k, end: p + n }; };
       this.size = Infinity; if (four(await this.part(0, 16, 65536), 4) !== 'ftyp') return [];
       let moov = null; for (let p = 0, i = 0; i < 20 && p + 16 < this.size && !this.off && !moov; i++) { const x = await read(p); if (x.t === 'moov') moov = x; p = x.end; }
@@ -114,6 +145,7 @@
         if (x.t === 'mvhd') { const b = await this.part(x.at, Math.min(n, 32), 4096); scale = u32(b, b[0] ? 20 : 12); }
         if (x.t !== 'trak' || n < 64) continue;
         const top = await this.part(x.at, Math.min(n, 2048), 4096), i = top.findIndex((c, j) => c === 104 && four(top, j) === 'hdlr');
+        if (i >= 0 && !this.keys && four(top, i + 12) === 'vide') { this.keys = await this.sync(x, read).catch(() => null); this.tell(); }
         if (i < 0 || !/^(text|sbtl|subt)$/.test(four(top, i + 12)) || n > 2e6) continue;
         const t = S.mp4Track((await this.part(x.at, n, Math.min(1048576, moov.end - x.at))).slice(), scale); if (t) out.push(t);
       }

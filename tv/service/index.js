@@ -13,6 +13,7 @@ var path = require('path');
 var url = require('url');
 var qs = require('querystring');
 var crypto = require('crypto');
+var Mdns = require('./mdns.js').Mdns;
 var LANG = require('./lang.js'); // build.js üretir (lang/*.json)
 
 var APP_ID = 'SprAppTV01.NvzTV';
@@ -26,8 +27,13 @@ var BROWSER = 'org.tizen.browser';
 var KEYS = {
   up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER',
   back: 'KEY_RETURN', home: 'KEY_HOME', volup: 'KEY_VOLUP', voldown: 'KEY_VOLDOWN', mute: 'KEY_MUTE',
-  chup: 'KEY_CHUP', chdown: 'KEY_CHDOWN', play: 'KEY_PLAY', pause: 'KEY_PAUSE'
+  chup: 'KEY_CHUP', chdown: 'KEY_CHDOWN', play: 'KEY_PLAY', pause: 'KEY_PAUSE', power: 'KEY_POWER'
 };
+
+/* Geniş ekranda sayfa, TV arayüzünün kendi dosyalarını kullanır. Yalnızca bu listedekiler verilir; içlerinde kişisel bir şey yok, anahtar istenmez. */
+var WEB = { 'genis.js': 'web/genis.js', 'genis.css': 'web/genis.css', 'latin.woff2': 'fonts/bricolage-grotesque-latin-wght-normal.woff2', 'latin-ext.woff2': 'fonts/bricolage-grotesque-latin-ext-wght-normal.woff2' };
+['lang', 'util', 'icons', 'weather', 'sky', 'nevzat', 'splash', 'cat'].forEach(function (n) { WEB[n + '.js'] = 'js/' + n + '.js'; });
+var TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2' };
 
 function buf(data, enc) {
   // Node 4.4.3'te Buffer.from metin kabul etmiyor.
@@ -461,6 +467,7 @@ function Service(opts) {
   this.pairs = new Pairs(this, opts.pairs);
   this.home = new HomeKey(this, opts.home);
   this.watchHome = !!this.tizen;
+  this.dns = this.tizen || opts.mdns ? new Mdns({ ips: function () { return this.ips(); }.bind(this), change: function () { this.emit('host', this.host()); }.bind(this), socket: opts.mdns }) : null;
 }
 
 Service.prototype.start = function (done) {
@@ -485,6 +492,7 @@ Service.prototype.start = function (done) {
     this.homeTimer = setInterval(function () { self.home.tick(); }, 250);
     try { this.tizen.systeminfo.addPropertyValueChangeListener('VIDEOSOURCE', function () { self.home.source = Date.now(); }); } catch (e) { /* bildirmiyorsa olsun */ }
   }
+  if (this.dns) this.dns.start();
   this.sleepTimer = setInterval(function () { self.sleepTick(); }, 2000);
   this.beat = setInterval(function () {
     for (var i = 0; i < self.clients.length; i++) self.clients[i].write(': .\n\n');
@@ -495,6 +503,7 @@ Service.prototype.stop = function () {
   clearInterval(this.beat);
   clearInterval(this.homeTimer);
   clearInterval(this.sleepTimer);
+  if (this.dns) this.dns.stop();
   this.remote.close();
   for (var q in this.asks || {}) this.asks[q].end({ message: this.t('The service on the TV is closing.') });
   for (var i = 0; i < this.clients.length; i++) this.clients[i].end();
@@ -516,6 +525,9 @@ Service.prototype.ips = function () {
   return out;
 };
 
+/* Bilgisayara yazılacak ad: nevzat.local:8787. Ağda duyurulamadıysa boş, ekranda IP adresi kalır. Sondaki sayı gerekli: TV 80 numaralı kapıyı uygulamaya açtırmıyor (EACCES, denendi). */
+Service.prototype.host = function () { return this.dns && this.dns.name ? this.dns.name + ':' + this.port : ''; };
+
 Service.prototype.json = function (res, code, data) {
   var body = buf(JSON.stringify(data));
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
@@ -527,8 +539,12 @@ Service.prototype.emit = function (event, data) {
 };
 
 Service.prototype.hello = function () {
-  return { port: this.port, devices: this.pairs.list(), code: this.pairs.card(), ips: this.ips(), playlist: this.store.data.playlist, place: this.store.data.place || null, links: this.store.data.links, sleep: this.store.data.sleep || 0, paired: !!this.store.data.remoteToken };
+  return { port: this.port, devices: this.pairs.list(), code: this.pairs.card(), ips: this.ips(), host: this.host(), playlist: this.store.data.playlist, place: this.store.data.place || null, links: this.store.data.links, sleep: this.store.data.sleep || 0, paired: !!this.store.data.remoteToken };
 };
+
+/* Kendi alan adını sonradan TV'nin adresine çeviren bir site (DNS rebinding) tarayıcıya sayfanın kendisi gibi görünür. Buraya yalnızca sayıyla ya da
+ * ev içi bir adla gelinir; internetteki bir ad Host'ta hep noktalı durur. */
+function homeHost(req) { return /^(([^.:\[\]]+(\.(local|lan|home))?)|(\d{1,3}\.){3}\d{1,3}|\[[\da-f:.]+\])(:\d+)?$/i.test(req.headers.host || ''); }
 
 Service.prototype.handle = function (req, res) {
   var self = this;
@@ -540,6 +556,14 @@ Service.prototype.handle = function (req, res) {
     return fs.readFile(path.join(__dirname, '..', 'icon-phone.png'), function (err, data) {
       if (err) { res.writeHead(404); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': data.length, 'Cache-Control': 'max-age=86400' });
+      res.end(data);
+    });
+  }
+  if (p.indexOf('/web/') === 0 && req.method === 'GET' && Object.prototype.hasOwnProperty.call(WEB, p.slice(5))) {
+    return fs.readFile(path.join(__dirname, '..', WEB[p.slice(5)]), function (err, data) {
+      if (err) { res.writeHead(404); return res.end(); }
+      // Adresteki özet dosyalar değişince değişir (build.js); özetsiz istek saklanmaz
+      res.writeHead(200, { 'Content-Type': TYPES[p.split('.').pop()], 'Content-Length': data.length, 'Cache-Control': u.query.v || /woff2$/.test(p) ? 'max-age=2592000' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });
       res.end(data);
     });
   }
@@ -575,7 +599,7 @@ Service.prototype.handlePair = function (req, res, p) {
   var self = this, origin = req.headers.origin;
   if (req.method !== 'POST') return this.json(res, 405, { ok: false, message: this.t('This address only accepts POST.') });
   // Evdeki bir tarayıcıda açılan başka bir site TV'de kod açtıramasın, kod deneyemesin: JSON türü, izin vermediğimiz bir ön soru gerektirir.
-  if ((origin && origin !== 'http://' + req.headers.host) || !/^application\/json/i.test(req.headers['content-type'] || '')) return this.json(res, 403, { ok: false });
+  if (!homeHost(req) || (origin && origin !== 'http://' + req.headers.host) || !/^application\/json/i.test(req.headers['content-type'] || '')) return this.json(res, 403, { ok: false });
   readBody(req, function (err, body) {
     if (err) return self.json(res, 413, { ok: false });
     var data = {}, pairs = self.pairs, was;
@@ -613,7 +637,9 @@ Service.prototype.route = function (p, method, query, data, body, res) {
   if (p === '/send') return this.open(String(query.u || data.u || data.url || data.text || ''), reply);
 
   if (p === '/api/state') {
-    return this.json(res, 200, { ok: true, links: this.store.data.links, playing: this.ui.playing, visible: this.ui.visible, playlist: this.store.data.playlist ? this.store.data.playlist.name : null, place: this.store.data.place ? this.store.data.place.name : null, cc: this.store.data.place ? this.store.data.place.cc || null : null });
+    var on = this.ui.playing;
+    if (on) on = Object.assign({}, on, { age: Date.now() - this.ui.at }); // sayfa süreyi kendi saatine bakmadan ilerletsin
+    return this.json(res, 200, { ok: true, open: !!this.clients.length, spot: this.store.data.place || null, apps: this.store.data.apps || [], links: this.store.data.links, playing: on, visible: this.ui.visible, playlist: this.store.data.playlist ? this.store.data.playlist.name : null, place: this.store.data.place ? this.store.data.place.name : null, cc: this.store.data.place ? this.store.data.place.cc || null : null });
   }
   if (method !== 'POST') return this.json(res, 405, { ok: false, message: this.t('This address only accepts POST.') });
 
@@ -639,6 +665,11 @@ Service.prototype.route = function (p, method, query, data, body, res) {
   }
   if (p === '/api/tv') return this.ask(data, reply);
   if (p === '/api/wake') return this.launch(APP_ID, function (ok) { reply(!!ok, self.t(ok ? 'Opening NvzTV.' : 'NvzTV could not be opened. Open it on the TV yourself.')); });
+  if (p === '/api/app') {
+    var app = (this.store.data.apps || []).filter(function (a) { return a.id === data.id; })[0] || (data.id === BROWSER ? { id: BROWSER, name: self.t('The browser') } : null);
+    if (!app) return reply(false, self.t('That app is no longer on the TV.'));
+    return this.launch(app.id, function (ok) { reply(!!ok, self.t(ok ? 'Opening {name}.' : '{name} could not be opened. Is it installed on the TV?', { name: app.name })); });
+  }
   if (p === '/api/cmd') {
     if (!this.clients.length) return reply(false, self.t('NvzTV is not open on the TV.'));
     this.emit('cmd', data);
@@ -692,7 +723,7 @@ Service.prototype.handleUi = function (req, res, p) {
   var local = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
   var origin = req.headers.origin;
   var sameOrigin = origin && origin === 'http://' + req.headers.host;
-  if (!local || (origin && /^https?:/i.test(origin) && !sameOrigin)) return this.json(res, 403, { ok: false });
+  if (!local || !homeHost(req) || (origin && /^https?:/i.test(origin) && !sameOrigin)) return this.json(res, 403, { ok: false });
   if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Access-Control-Allow-Headers', 'content-type');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
@@ -713,7 +744,7 @@ Service.prototype.handleUi = function (req, res, p) {
     var data = {};
     try { data = JSON.parse(body.toString('utf8')); } catch (e) { /* boş */ }
     if (p === '/ui/state') {
-      self.ui = { visible: !!data.visible, playing: data.playing || null };
+      self.ui = { visible: !!data.visible, playing: data.playing || null, at: Date.now() };
       if (/^[a-z]{2,3}$/.test(data.lang || '') && data.lang !== self.store.data.lang) { self.store.data.lang = data.lang; self.store.save(); }
       if (self.ui.visible) { self.front = null; self.flush(); }
       return self.json(res, 200, { ok: true, used: self.store.data.used || {} });
@@ -837,7 +868,7 @@ Service.prototype.ask = function (data, reply) {
   if (!this.clients.length) return reply(false, self.t('NvzTV is not open on the TV.'), { code: 'closed' });
   this.asks = this.asks || {}; this.askNo = (this.askNo || 0) + 1;
   var id = String(this.askNo), q = { id: id, op: String(data.op || '') };
-  ['kind', 'it', 'ep', 'cat', 'q'].forEach(function (n) { if (data[n] !== undefined) q[n] = String(data[n]).slice(0, 200); });
+  ['kind', 'it', 'ep', 'cat', 'q', 'sort'].forEach(function (n) { if (data[n] !== undefined) q[n] = String(data[n]).slice(0, 200); });
   ['from', 'n'].forEach(function (n) { if (data[n] !== undefined) q[n] = Number(data[n]) || 0; });
   if (data.first) q.first = true;
   function end(out) {
@@ -846,7 +877,7 @@ Service.prototype.ask = function (data, reply) {
     reply(!!out.ok, String(out.message || ''), out);
   }
   this.asks[id] = { end: end, timer: setTimeout(function () { end({ message: self.t('No answer from the TV. Try again in a moment.') }); }, this.askWait || 60000) };
-  if (q.op !== 'play') return this.emit('ask', q);
+  if (q.op !== 'play' && q.op !== 'open') return this.emit('ask', q);
   this.toUi('ask', q, function (ok) { if (!ok) end({ message: self.t('NvzTV could not come to the front. Open it on the TV yourself.') }); });
 };
 Service.prototype.flush = function () {

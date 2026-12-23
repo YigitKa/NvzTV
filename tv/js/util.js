@@ -84,6 +84,12 @@ S.date = (t, o) => new Date(t).toLocaleDateString(S.locale, o);
   S.genres = l => Array.from(new Set(String(l || '').split(/[,/]\s*/).filter(Boolean).map(S.genre))).join(', ');
 })();
 
+/* Logosu bulunmayan kanala harf rozeti: "Lider Haber" → LH, "Exxen 3" → EX3 */
+S.mono = function (name) {
+  let w = String(name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean); if (w.length > 1) w = w.filter((x, i) => !i || !/^tv$/i.test(x)); if (w.length > 1 && /^\d+$/.test(w[0])) w = w.slice(1); const num = w.length > 1 && /^\d+$/.test(w[w.length - 1]) ? String(+w.pop()) : '', up = S.up;
+  const letters = !w.length ? '' : w.length === 1 ? (w[0].length <= 4 ? w[0] : w[0].slice(0, 2)) : w[0].charAt(0) + w[1].charAt(0); let h = 0; for (const c of w[0] || 'x') h = (h * 31 + c.charCodeAt(0)) % 360; return { t: (up(letters) + (num.length < 4 ? num : '')).slice(0, 5) || 'TV', h };
+};
+
 /* Favoriler, son izlenenler ve kalınan yer */
 S.lib = {
   rev: 0, // her izleme kaydında artar: kartlardaki ilerleme çizgileri buna göre yenilenir

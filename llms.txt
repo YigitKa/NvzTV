@@ -11,6 +11,7 @@ It is also useful as a reference for people writing their own Tizen TV app: tell
 - [README](https://github.com/YigitKa/NvzTV/blob/main/README.md): features, compatibility, installation, privacy, how to add a language
 - [Tizen notes](https://github.com/YigitKa/NvzTV/blob/main/docs/tizen-notes.md): measured behaviour and workarounds on a real TV
 - [AGENTS.md](https://github.com/YigitKa/NvzTV/blob/main/AGENTS.md): code map, commands and rules for changing the code
+- [AI setup prompt](https://github.com/YigitKa/NvzTV/blob/main/docs/ai-setup.md): a prompt to hand a coding assistant so it builds, installs and sets up NvzTV with the user
 - [README in Turkish](https://github.com/YigitKa/NvzTV/blob/main/README.tr.md)
 
 ## Code

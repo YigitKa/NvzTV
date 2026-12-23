@@ -63,6 +63,8 @@ NvzTV Samsung mağazasında yok; TV'nin geliştirici moduyla kurulur.
    ```
 4. **Listeni ekle.** NvzTV'de Canlı TV'yi aç, karekodu okut, bilgilerini telefonda yaz.
 
+**Bir yapay zekâ asistanına yaptırmak ister misin?** Kod asistanına [docs/ai-setup.tr.md](docs/ai-setup.tr.md) içindeki promptu ver; NvzTV'yi seninle birlikte derler, kurar ve ayarlar, kumanda gereken adımlarda durup sana bırakır.
+
 **Sertifikanı sakla.** Güncelleme aynı sertifikayla imzalanmalı. Kaybolursa önce uygulamayı kaldırman gerekir; IPTV bilgin ve izleme geçmişin silinir.
 
 ## Gizlilik
@@ -144,6 +146,9 @@ Uygulama TV'nin menü dilini izler, dil Ayarlar'dan da seçilir. Sağdan sola ya
 
 **Samsung'un ana ekranının yerini alır mı?**
 Sistemde almaz. NvzTV çalışırken Home tuşu, Samsung ekranı yaklaşık yarım saniye göründükten sonra NvzTV'ye döner. TV'den açılışta kendisini başlatmasını istemez.
+
+**Home tuşunu tamamen devralmıyor musun (native Home)?**
+Bunun için bilgisayardan korumalı Tizen sistem ayarlarını yazmak gerekir; [AeroTizen](https://github.com/helalaou/AeroTizen) gibi araçların kullandığı yöntem. TV'yi kalıcı değiştirir, geri almak için yedek ister ve her modelde çalışmaz; 2022 Q70B sınıfı TV'lerde güncel yazılımla başarısız olur. NvzTV, TV'de hiçbir şeyi değiştirmeyen sıradan bir uygulama olarak kalır ve Home tuşu yaklaşık bir saniyede ona döner. Yine de native Home istiyorsan, yedek alıp geri yükleyebilen özel bir aracı kendi riskinle kullan.
 
 **Root, TizenBrew ya da ücretli sertifika gerekir mi?**
 Hayır. Geliştirici modu ve kendi TV'n için imzalanmış paket yeter.

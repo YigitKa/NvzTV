@@ -63,6 +63,8 @@ NvzTV is not in Samsung's store. It is installed through the TV's developer mode
    ```
 4. **Add your list.** Open Live TV in NvzTV, scan the QR code and type your details on the phone.
 
+**Prefer to let an AI assistant do it?** Hand your coding agent the prompt in [docs/ai-setup.md](docs/ai-setup.md); it builds, installs and sets up NvzTV with you, and stops to let you do the parts that need the remote.
+
 **Keep your certificate.** An update must be signed with the same one. Without it you have to remove the app first, which deletes your IPTV details and watch history.
 
 ## Privacy
@@ -144,6 +146,9 @@ The app follows the TV's menu language. It can also be chosen in Settings. Right
 
 **Does it replace Samsung's home screen?**
 Not in the system. While NvzTV is running, the Home button brings you back to it after Samsung's screen appears for about half a second. It does not ask the TV to start it at power-on.
+
+**Why not take over the Home button completely (native Home)?**
+That means writing protected Tizen system settings from a computer, the method tools like [AeroTizen](https://github.com/helalaou/AeroTizen) use. It changes the TV permanently, needs a backup to undo, and does not work on every set; on 2022 Q70B-class TVs with current firmware it fails. NvzTV stays an ordinary app that changes nothing on the TV, and the Home button returns to it within about a second. If you still want native Home, use a dedicated tool that keeps a backup and can restore it, at your own risk.
 
 **Does it need root, TizenBrew or a paid certificate?**
 No. Developer mode and a package signed for your own TV are enough.

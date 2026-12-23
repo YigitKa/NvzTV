@@ -18,7 +18,7 @@
       open(u) { need('open', 'NONE', 'IDLE'); url = u; state = 'IDLE'; v = document.createElement('video'); v.muted = true; v.src = '/dev/test.mp4'; v.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;background:#000'; document.body.insertBefore(v, document.getElementById('sky')); },
       setListener(l) { need('setListener', 'NONE', 'IDLE'); cb = l; },
       setBufferingParam(o, u, n) { need('setBufferingParam', 'IDLE'); LOG.push(o + n); },
-      setDisplayRect(x, y, w, h) { need('setDisplayRect', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); const f = n => n / 19.2 + 'vw'; v.style.left = f(x); v.style.top = f(y); v.style.width = f(w); v.style.height = f(h); },
+      setDisplayRect(x, y, w, h) { need('setDisplayRect', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); const f = n => n / 10 + 'rem'; v.style.left = f(x); v.style.top = f(y); v.style.width = f(w); v.style.height = f(h); },
       setDisplayMethod(m) { need('setDisplayMethod', 'IDLE', 'READY', 'PLAYING', 'PAUSED'); v.style.objectFit = m.includes('FULL') ? 'fill' : 'contain'; },
       prepareAsync(ok, bad) {
         need('prepareAsync', 'IDLE'); const mine = v;

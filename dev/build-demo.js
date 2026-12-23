@@ -20,9 +20,13 @@ fs.rmSync(out, { recursive: true, force: true });
 copyDir(tv, out, name => name === 'config.xml' || name === 'service');
 
 /* index.html: Tizen webapis'i mock ile değiştir, demo betiklerini ekle. */
+/* Demo tarayıcıda her boyutta açılır; TV ise hep 1920×1080. Ekranı TV'nin 16:9 oranında bir sahneye oturtup
+   pencereye sığdır, kenarlarda letterbox bırak (TV'de sahne ekranı tam doldurur, boşluk olmaz). */
+const fit = '<style>html{font-size:calc(min(100vw / 192, 100vh / 108));background:#080b22;display:flex;align-items:center;justify-content:center}body{width:192rem;height:108rem;position:relative;margin:0;overflow:hidden}</style>';
 const html = fs.readFileSync(path.join(tv, 'index.html'), 'utf8')
   .replace('<script src="$WEBAPIS/webapis/webapis.js"></script>',
-    '<script src="mock-tizen.js"></script>\n<script src="fake-iptv.js"></script>\n<script src="demo.js"></script>');
+    '<script src="mock-tizen.js"></script>\n<script src="fake-iptv.js"></script>\n<script src="demo.js"></script>')
+  .replace('</head>', fit + '\n</head>');
 fs.writeFileSync(path.join(out, 'index.html'), html);
 
 /* mock-tizen.js: mutlak yolları sayfa köküne göreli yap (Pages alt yolu altında da çözülsün).

@@ -80,7 +80,7 @@ TV'deki karekodu okut, çıkan kodu yaz; telefonun ikinci kumandan olsun.
 
 Saatin yanındaki kedi. Seçtiğin kutuya bakar, sen bir şey yapmayınca sıkılır, üzerinde durursan ekran koruyucu olur. Gece uyuklar.
 
-<sub>TV ekran görüntüsü almaya izin vermiyor; bu görüntüler bilgisayarda, gerçek bir TV'nin uygulama simgeleri ve uydurma bir listeyle hazırlandı. *Yüksek Raf* ne yazık ki gerçek bir film değil. Öteki afişler [TVmaze](https://www.tvmaze.com)'den.</sub>
+<sub>TV ekran görüntüsü almaya izin vermiyor; bu görüntüler bilgisayarda, gerçek bir TV'nin uygulama simgeleri ve uydurma bir listeyle hazırlandı. *Kuzey Feneri* filmi ve *Son Vagon* dizisi de ne yazık ki uydurma. Öteki afişler [TVmaze](https://www.tvmaze.com)'den.</sub>
 
 ## Sana göre mi?
 
